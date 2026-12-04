@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "TabRec",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Records a browser tab (video and audio, or MP3 audio only) and takes JPG screenshots at a selectable resolution (default 1440p).",
   "minimum_chrome_version": "116",
   "permissions": ["tabCapture", "offscreen", "downloads", "storage", "activeTab"],
@@ -24,6 +24,9 @@
     "quick-record": {
       "suggested_key": { "default": "Alt+J" },
       "description": "Quick MP4 recording: start / stop (file hotkeyMMSS.mp4)"
+    },
+    "pause-resume": {
+      "description": "Pause / resume recording (resumes on the current tab)"
     },
     "screenshot": {
       "suggested_key": { "default": "Alt+Shift+S" },

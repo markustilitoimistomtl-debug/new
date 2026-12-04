@@ -14,8 +14,8 @@ async function getState() {
 
 async function setState(state) {
   await chrome.storage.session.set({ state });
-  await chrome.action.setBadgeText({ text: state.recording ? 'REC' : '' });
-  if (state.recording) await chrome.action.setBadgeBackgroundColor({ color: '#d93025' });
+  await chrome.action.setBadgeText({ text: state.recording ? (state.paused ? 'II' : 'REC') : '' });
+  if (state.recording) await chrome.action.setBadgeBackgroundColor({ color: state.paused ? '#5f6368' : '#d93025' });
 }
 
 async function ensureOffscreen() {
@@ -40,7 +40,7 @@ async function start(tab, streamId, overrides) {
   await ensureOffscreen();
   const res = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'start', streamId, settings, title: tab.title || '', tabId: tab.id });
   if (!res || !res.ok) return res || { ok: false, error: 'Could not start recording.' };
-  await setState({ recording: true, startedAt: Date.now(), tabId: tab.id, res: settings.res, audioOnly: !!res.audioOnly, jobName: settings.quick ? 'hotkey' : (settings.jobName || '').trim(), actual: res.actual, mime: res.mime });
+  await setState({ recording: true, startedAt: Date.now(), tabId: tab.id, res: settings.res, audioOnly: !!res.audioOnly, canSwitch: !!res.canSwitch, paused: false, pausedTotal: 0, jobName: settings.quick ? 'hotkey' : (settings.jobName || '').trim(), actual: res.actual, mime: res.mime });
   return res;
 }
 
@@ -49,6 +49,62 @@ async function stop() {
   if (!state.recording) return { ok: true };
   await chrome.runtime.sendMessage({ target: 'offscreen', type: 'stop' });
   return { ok: true };
+}
+
+const BROWSER_PAGE = /^(chrome|edge|about|chrome-extension|devtools):/;
+
+async function pause() {
+  const state = await getState();
+  if (!state.recording || state.paused) return { ok: false, error: 'Nothing to pause.' };
+  const res = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'pause' });
+  if (!res || !res.ok) return res || { ok: false, error: 'Pause failed.' };
+  await setState(Object.assign(state, { paused: true, pausedAt: Date.now(), note: '' }));
+  return { ok: true };
+}
+
+// Capture id for a tab that is not the one being recorded right now.
+async function streamFor(tab, streamId, state) {
+  if (tab.id === state.tabId) return null;
+  if (BROWSER_PAGE.test(tab.url || '')) throw new Error('Browser pages can\'t be recorded. Pick another tab.');
+  return streamId || chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
+}
+
+// Resume on the given tab: the tab, or the address in it, may differ from before the pause.
+async function resume(tab, streamId) {
+  const state = await getState();
+  if (!state.recording || !state.paused) return { ok: false, error: 'The recording is not paused.' };
+  if (!tab || !tab.id) return { ok: false, error: 'No active tab found.' };
+  let sid;
+  try { sid = await streamFor(tab, streamId, state); } catch (e) { return { ok: false, error: e.message || String(e) }; }
+  const res = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'resume', streamId: sid, tabId: tab.id });
+  if (!res || !res.ok) return res || { ok: false, error: 'Resume failed.' };
+  await setState(Object.assign(state, {
+    paused: false, pausedTotal: (state.pausedTotal || 0) + (Date.now() - (state.pausedAt || Date.now())),
+    pausedAt: null, tabId: tab.id, note: ''
+  }));
+  return { ok: true };
+}
+
+// Move a running recording to another tab without pausing.
+async function switchTab(tab, streamId) {
+  const state = await getState();
+  if (!state.recording) return { ok: false, error: 'No recording is running.' };
+  if (state.paused) return resume(tab, streamId);
+  let sid;
+  try { sid = await streamFor(tab, streamId, state); } catch (e) { return { ok: false, error: e.message || String(e) }; }
+  if (!sid) return { ok: true };
+  const res = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'switch', streamId: sid, tabId: tab.id });
+  if (!res || !res.ok) return res || { ok: false, error: 'Could not change the tab.' };
+  await setState(Object.assign(state, { tabId: tab.id }));
+  return { ok: true };
+}
+
+async function pauseResume(tab) {
+  const state = await getState();
+  if (!state.recording) return { ok: false, error: 'No recording is running.' };
+  if (!state.paused) return pause();
+  if (!tab) [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  return resume(tab);
 }
 
 // Close the offscreen document only when nothing in it is still needed.
@@ -118,6 +174,18 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       case 'start': return start(msg.tab, msg.streamId);
       case 'stop': return stop();
       case 'cancel': return cancel();
+      case 'pause': return pause();
+      case 'resume': return resume(msg.tab, msg.streamId);
+      case 'switch': return switchTab(msg.tab, msg.streamId);
+      case 'autopaused': {
+        const st = await getState();
+        if (!st.recording) return { ok: true };
+        await setState(Object.assign(st, {
+          paused: true, pausedAt: st.paused ? st.pausedAt : Date.now(), tabId: null,
+          note: 'The recorded tab was closed. Recording is paused: open a tab and press Resume.'
+        }));
+        return { ok: true };
+      }
       case 'screenshot': return screenshot(msg.tab, msg.streamId);
       case 'state': return getState();
       case 'saved': {
@@ -164,6 +232,11 @@ async function quickPress(tab) {
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (command === 'quick-record') { await quickPress(tab); return; }
+  if (command === 'pause-resume') {
+    const r = await pauseResume(tab).catch(e => ({ ok: false, error: String(e && e.message || e) }));
+    if (!r.ok) console.warn(r.error);
+    return;
+  }
   if (command === 'cancel-recording') { await cancel(); return; }
   if (command === 'screenshot') {
     if (!tab) [tab] = await chrome.tabs.query({ active: true, currentWindow: true });

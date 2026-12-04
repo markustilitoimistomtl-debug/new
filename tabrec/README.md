@@ -33,6 +33,26 @@ Keep the folder: Chrome runs the extension from it. Requires Chrome 116 or newer
 5. **Stop and save**, or **Alt+Shift+R** (also starts).
 6. **Cancel (don't save)** or **Alt+Shift+X** stops at once and throws the recording away.
 
+## Pause, change tab or address, resume
+
+While recording, the popup has **❚❚ Pause**. While paused (icon shows `II`, the timer stops):
+
+- go to another tab, or type a new address in any tab,
+- open the TabRec popup there and press **▶ Resume recording on this tab**.
+
+Recording continues from the tab you are looking at, in the **same file**. Pauses are left out, so
+the file holds only the recorded parts, one after another. This can be repeated any number of times.
+
+- Without pausing: when you look at another tab during recording, the popup shows
+  **⇄ Record this tab instead**, which moves the recording there at once.
+- Moving around inside the recorded tab (links, new address) is recorded as is, no need to pause.
+- If the recorded tab is closed, recording pauses automatically; resume on another tab.
+- Pause / resume can also get a keyboard shortcut at `chrome://extensions/shortcuts`
+  (no default key; it resumes on the tab in front).
+- Works with MP4, WebM and MP3. With *Exact 16:9 size* on (default), every part has the same frame
+  size, which is best for changing tabs.
+- The quick recording name `hotkeyMMSS` counts only recorded time, not pauses.
+
 ## Quick MP4 recording (Alt+J)
 
 Press **Alt+J**: recording of the active tab starts at once as MP4, without opening the popup and
