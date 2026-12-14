@@ -118,6 +118,13 @@ ohittaneen askeleen (`tgt`), aikainen ikkuna saapuvan askeleen (`buf+0`).
 | `tools/gen_data.py` | Nuottikarttojen, kappaleen ja fontin generaattori |
 | `tools/asm6502.py` | Pieni Python-assembler (DASM-syntaksin osajoukko) |
 
+## Selainversio
+
+`web/template.html` sisältää pelille kirjoitetun Atari 2600 -emulaattorin
+(6502-suoritin, TIA:n kuva ja ääni, RIOT-ajastin ja ohjaimet: näppäimistö ja
+kosketusnapit). `python3 web/build.py` upottaa `beatrush.bin`-ROMin sivulle
+`web/index.html`.
+
 ## Kääntäminen ja pelaaminen
 
 ```bash
