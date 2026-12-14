@@ -49,7 +49,8 @@ TIM64T	= $0296
 
 ; ---- Vakiot ----
 ROWS	= 19		; näkyvät nuottirivit
-STEPLEN	= 7		; ruutua / 16-osa  (~129 BPM)
+STEPLEN	= 10		; ruutua / 16-osa  (90 BPM)
+WIN	= 4		; osumaikkuna ±4 ruutua
 MODE_DEMO = 0
 MODE_PLAY = 1
 MODE_RES  = 2
@@ -105,6 +106,10 @@ flashCol ds 1
 flashT	ds 1
 gaugeCol ds 1
 recCol	ds 1
+recCol1	ds 1
+hitMask	ds 1
+hitT	ds 1
+hitCol	ds 1
 txtCol0	ds 1
 txtCol1	ds 1
 bassVol	ds 1
@@ -316,6 +321,7 @@ BotDone
 	sta COLUBK
 	lda recCol
 	sta COLUP0
+	lda recCol1
 	sta COLUP1
 	ldy #7
 RecLp	sta WSYNC
@@ -582,36 +588,42 @@ DmNo	lda #0
 	lda demoLit
 DmNoLit	sta dispPress
 
-LgJudge	; myöhäinen ikkuna: sub 0-2, kohde tgt
+LgJudge	; myöhäinen ikkuna: sub 0..WIN-1, kohde tgt
 	lda sub
-	cmp #3
+	cmp #WIN
 	bcs NotLate
 	lda newp
 	and tgt
 	beq NotLate
+	sta hitMask
 	eor tgt
 	sta tgt
-	lda sub
+	ldy sub
+	lda RateTab,y
 	jsr Judge
-NotLate	; aikainen ikkuna: sub 4-6, kohde buf+0
+NotLate	; aikainen ikkuna: viimeiset WIN ruutua, kohde buf+0
 	lda sub
-	cmp #STEPLEN-3
+	cmp #STEPLEN-WIN
 	bcc NotEarly
 	lda newp
 	and buf
 	beq NotEarly
+	sta hitMask
 	eor buf
 	sta buf
 	lda #STEPLEN-1
 	sec
 	sbc sub
+	tay
+	lda RateTab,y
 	jsr Judge
 NotEarly ; ohi mennyt nuotti = MISS
 	lda sub
-	cmp #3
+	cmp #WIN
 	bne NoMiss
 	lda tgt
 	beq NoMiss
+	sta hitMask
 	lda #0
 	sta tgt
 	jsr Miss
@@ -655,22 +667,40 @@ NoFl	sta bgCol
 	lda #$46
 GcOk	sta gaugeCol
 	; vastaanottimet sykkivät neljäsosien tahdissa
-	lda #$06
-	ldx sub
-	cpx #2
+	ldx #$06
+	lda sub
+	cmp #2
 	bcs RcDim
-	ldx pos
-	txa
+	lda pos
 	and #3
 	bne RcDim
-	lda #$0E
-	ldx mode
-	cpx #MODE_RES
+	ldx #$0A
+	lda mode
+	cmp #MODE_RES
 	bne RcDim
-	lda #$06
-RcDim	sta recCol
-	; vastaanottimien muodot: painettu = täysi, muuten ääriviiva
+	ldx #$06
+RcDim	stx recCol
+	stx recCol1
+	; osuma/ohilyönti: kaistan vastaanotin syttyy arvion värillä
+	lda #0
+	sta tmp
+	lda hitT
+	beq NoHit
+	dec hitT
+	lda hitMask
+	sta tmp
+	and #$03		; kaistat 0-1 jakavat värin COLUP0
+	beq NoHit0
+	lda hitCol
+	sta recCol
+NoHit0	lda hitMask
+	and #$0C		; kaistat 2-3 jakavat värin COLUP1
+	beq NoHit
+	lda hitCol
+	sta recCol1
+NoHit	; vastaanottimien muodot: painettu tai osuttu = täysi, muuten ääriviiva
 	lda dispPress
+	ora tmp
 	lsr
 	ldx #<MisHollow
 	bcc Rp0
@@ -698,6 +728,10 @@ Judge
 	tay
 	lda JudgeCol,y
 	sta flashCol
+	lda HitColT,y
+	sta hitCol
+	lda #16
+	sta hitT
 	lda #5
 	sta flashT
 	sed
@@ -738,6 +772,10 @@ Miss
 	inc misses
 	lda #COL_MISS
 	sta flashCol
+	lda #$44
+	sta hitCol
+	lda #16
+	sta hitT
 	lda #6
 	sta flashT
 	lda life
@@ -967,7 +1005,9 @@ NoteCol	.byte $46,$1C,$86,$1C,$46,$1C,$86,$1C
 	.byte $46,$1C,$86,$1C,$46,$1C,$86,$1C
 	.byte $46,$1C,$86,$1C,$46,$1C,$86,$1C
 
-FineTab	.byte 0,1,2,3,5,6,7	; round(sub*8/7)
+FineTab	.byte 0,1,2,2,3,4,5,6,6,7	; round(sub*8/10)
+RateTab	.byte 0,0,1,2		; etäisyys ruutuina -> PERFECT/GREAT/GOOD
+HitColT	.byte $0E,$1E,$C8	; osuman väri: valkoinen, keltainen, vihreä
 
 JudgeCol .byte $62,$C2,$22	; PERFECT, GREAT, GOOD -välähdys
 Points	.byte $05,$03,$01	; BCD

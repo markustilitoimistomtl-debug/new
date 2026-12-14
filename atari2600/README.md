@@ -17,8 +17,10 @@ samaan suuntaan musiikin tahdissa.
 
 * **Hypyt:** vinot suunnat painavat kahta nuolta kerralla (esim. ◄+► tai ▼+▲),
   kuten DDR:n "jump"-askeleet.
-* **Arviot:** PERFECT (5 p), GREAT (3 p), GOOD (1 p), MISS. Kenttä välähtää
-  arvion värillä.
+* **Arviot:** PERFECT (5 p), GREAT (3 p), GOOD (1 p), MISS. Kun osut, kaistan
+  vastaanotin syttyy täytenä arvion värillä: PERFECT valkoinen, GREAT
+  keltainen, GOOD vihreä. Ohilyönnissä vastaanotin palaa punaisena ja kenttä
+  välähtää punaisena.
 * **Combo-laskuri** oikeassa yläkulmassa, nollautuu ohilyönnistä.
 * **Elinvoimapalkki** (DDR:n "dance gauge"): osumat täyttävät, ohilyönnit
   vievät 3 pykälää. Tyhjä palkki = FAILED. Vähissä palkki vilkkuu punaisena.
@@ -33,7 +35,7 @@ samaan suuntaan musiikin tahdissa.
 
 ### Musiikki
 
-Eurodance-kappale (~129 BPM, 32 tahtia, noin minuutti):
+Eurodance-kappale (90 BPM, 32 tahtia, noin puolitoista minuuttia):
 
 * **Kanava 0:** oktaaveissa hyppivä basso, sointukulku Am – F – C – G
 * **Kanava 1:** rummut (potku, virveli, hi-hat) neljällä tyylillä: intro,
@@ -53,10 +55,10 @@ järkevä vaihtoehto tähän peliin:
    Pisterivin oikean puolen grafiikka kirjoitetaan kesken juovan jaksolla 44 ja
    57, ja tällainen ajoitus onnistuu vain, kun jokaisen käskyn kesto on tiedossa.
 2. **128 tavua RAMia.** Pelin muuttujat, 19 rivin nuottipuskuri, tekstirivit ja
-   pino vievät 97 + pino tavua. C-kääntäjän (cc65) pinokehykset ja ajonaikainen
+   pino vievät 101 + pino tavua. C-kääntäjän (cc65) pinokehykset ja ajonaikainen
    kirjasto eivät mahtuisi.
 3. **4 kt ROMia.** Assembly antaa tavun tarkan hallinnan. Nyt peli vie
-   **2149 tavua**, ja **1947 tavua on vapaana** lisäkappaleille.
+   **2226 tavua**, ja **1870 tavua on vapaana** lisäkappaleille.
 
 Vaihtoehdot ja miksi ne hylättiin:
 
@@ -90,13 +92,13 @@ rivikohtaisten maskien perusteella. Ohjuksilla ei voi piirtää muotoja, joten
 sivukaistojen nuotit ovat nuolten sijaan neliöitä (Beatmanian koskettimien
 tapaan).
 
-**Nuottien vieritys.** Jokainen askel kestää 7 ruutua. Taulukko `FineTab`
+**Nuottien vieritys.** Jokainen askel kestää 10 ruutua. Taulukko `FineTab`
 muuttaa askeleen sisäisen ruudun 0–7 juovan siirtymäksi, joten nuotit liukuvat
 pehmeästi. Askelen vaihtuessa 19-tavuinen puskuri siirtyy, ja ylimmälle
 riville luetaan uusi askel nuottikartasta.
 
-**Ajoitusikkunat.** Osuma hyväksytään ±3 ruudun (±50 ms) ikkunassa:
-ruutu 0 = PERFECT, ±1 = GREAT, ±2 = GOOD. Myöhäinen ikkuna tarkistaa juuri
+**Ajoitusikkunat.** Osuma hyväksytään ±4 ruudun (±67 ms) ikkunassa:
+0–1 ruutua = PERFECT, 2 = GREAT, 3 = GOOD. Myöhäinen ikkuna tarkistaa juuri
 ohittaneen askeleen (`tgt`), aikainen ikkuna saapuvan askeleen (`buf+0`).
 
 **Datan pakkaus.**
