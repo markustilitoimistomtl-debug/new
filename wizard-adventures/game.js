@@ -27,7 +27,6 @@ const SIZE = .82, hero = Hero.create(); world.add(hero.root);
 
 /* Ruutujen pinnat piirretään kerran */
 function canvasTex(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.anisotropy = 4; return t; }
-const irid = (g, w, h, n) => { for (let i = 0; i < n; i++) { const x = rnd(0, w), y = rnd(0, h), a = Math.sin(x * .03) * 2 + Math.cos(y * .04) * 2, l = rnd(8, 26); g.strokeStyle = `hsl(${[190, 215, 285, 325, 160][Math.random() * 5 | 0] + rnd(-12, 12)},85%,${rnd(45, 72)}%)`; g.lineWidth = rnd(1.5, 4); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } };
 const face = (a, b, extra) => canvasTex(128, 128, (g, w, h) => {
   const q = g.createLinearGradient(0, 0, w * .5, h); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 26; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(255,255,255,.10)' : 'rgba(0,0,0,.12)'; const z = [8, 16, 24][Math.random() * 3 | 0]; g.fillRect((Math.random() * 16 | 0) * 8, (Math.random() * 16 | 0) * 8, z, z); }
@@ -37,7 +36,7 @@ const face = (a, b, extra) => canvasTex(128, 128, (g, w, h) => {
 const cracks = (g, w) => { g.strokeStyle = '#e0246e'; g.lineWidth = 4; for (let i = 0; i < 8; i++) { let x = w / 2, y = 56, a = i / 8 * 6.28 + .3; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 4; j++) { a += rnd(-.5, .5); x += Math.cos(a) * 20; y += Math.sin(a) * 20; g.lineTo(x, y); } g.stroke(); } };
 const lam = (map, o) => new T.MeshLambertMaterial({ map, ...o });
 const FACES = { white: [face('#ffffff', '#c3cad8'), '#ffffff'], grey: [face('#a4afc0', '#66728a'), '#e4ebf6'], black: [face('#2c3444', '#10141d'), '#cbd6ea'],
-  crack: [face('#fff2f6', '#e8b9ca', cracks), '#ffb0cb'], spring: [face('#2b2f63', '#141a3c', (g, w, h) => irid(g, w, h, 700)), '#8ff6ff'] };
+  crack: [face('#fff2f6', '#e8b9ca', cracks), '#ffb0cb'], spring: [face('#2fd0c4', '#0e7f8c', g => { g.fillStyle = '#eafffb'; for (const y of [34, 66]) { g.beginPath(); g.moveTo(64, y - 8); g.lineTo(98, y + 22); g.lineTo(98, y + 36); g.lineTo(64, y + 8); g.lineTo(30, y + 36); g.lineTo(30, y + 22); g.fill(); } }), '#a6fff2'] };
 const MATS = {};
 for (const k in FACES) { const [m, top] = FACES[k], s = lam(m), t = new T.MeshLambertMaterial({ color: top, emissive: top, emissiveIntensity: .25 }); MATS[k] = [s, s, t, s, s, s]; }
 const boxG = new T.BoxGeometry(1, 1, 1);
@@ -85,7 +84,7 @@ function build() {
   const { W, H } = G, c = cfg(), lw = W > 22 ? 3.4 : 2.5, ry = H * (W / H < .8 ? .07 : -.1);
   left = { x0: -W / 2 - 2, x1: -W / 2 + lw, y: ry }; right = { x0: W / 2 - lw, x1: W / 2 + 2, y: ry + (G.lvl % 3) * H * .07 };
   roof(left); roof(right);
-  portal = gate(); portal.position.set(W / 2 - lw / 2 + .1, right.y + 1.55, -.25); world.add(portal); deco.push(portal);
+  portal = door(); portal.position.set(W / 2 - lw / 2 + .15, right.y, -.6); world.add(portal); deco.push(portal);
   const gapW = right.x0 - left.x1, n = Math.max(3, Math.round(gapW / 2.55)), st = gapW / n;
   for (let i = 0; i < n; i++) {
     const L = { x: left.x1 + st * (i + .5), base: c.v * rnd(.82, 1.18), list: [] }; G.lanes.push(L);
@@ -109,11 +108,21 @@ function roof(r) {
   const w = r.x1 - r.x0, cx = (r.x0 + r.x1) / 2, h = 16, add = (m, sx, sy, sz, x, y, z) => { const b = new T.Mesh(boxG, m); b.scale.set(sx, sy, sz); b.position.set(x, y, z); world.add(b); deco.push(b); };
   add(wallM, w - .3, h, 2.6, cx + (r === left ? -.15 : .15), r.y - h / 2 - .3, -.3); add(capM, w, .34, 3.2, cx, r.y - .17, -.2); add(capD, w - .14, .2, 2.95, cx, r.y - .44, -.25);
 }
-const gateU = { t: { value: 0 } };
-function gate() {
-  const g = new T.Group(), vs = 'varying vec2 v;void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
-  g.add(new T.Mesh(new T.TorusGeometry(1.25, .2, 14, 56), new T.ShaderMaterial({ uniforms: gateU, vertexShader: vs, fragmentShader: `precision highp float;varying vec2 v;uniform float t;${City.GLSL}void main(){float a=atan(v.y,v.x);gl_FragColor=vec4(strands(vec2(a*2.6+t*.25,length(v)*3.),t)*1.15+.08,1.);}` })));
-  g.add(new T.Mesh(new T.CircleGeometry(1.2, 40), new T.ShaderMaterial({ uniforms: gateU, transparent: true, depthWrite: false, vertexShader: vs, fragmentShader: `precision highp float;varying vec2 v;uniform float t;${City.GLSL}void main(){float r=length(v),a=atan(v.y,v.x);float s=vn(vec2(cos(a+r*3.-t*1.4),sin(a+r*3.-t*1.4))*3.+r*2.);gl_FragColor=vec4(mix(vec3(.45,.9,1.),vec3(1.,.62,.92),s)+.25*(1.-r),.25+.6*s);}` })));
+// Maali: velhon kotiovi, josta loistaa lämmin valo
+const arch = (w, h) => { const s = new T.Shape(), r = w / 2; s.moveTo(-r, 0); s.lineTo(-r, h - r); s.absarc(0, h - r, r, Math.PI, 0, true); s.lineTo(r, 0); return s; };
+const solid = (s, d) => new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 20 });
+const frameS = arch(1.9, 2.75); frameS.holes.push(arch(1.44, 2.5));
+const doorG = { frame: solid(frameS, .5), light: new T.ShapeGeometry(arch(1.46, 2.52), 20), leaf: solid(arch(1.42, 2.48), .09).translate(.71, 0, 0), beam: new T.ShapeGeometry(arch(3.4, 3.7), 24) };
+const doorM = { stone: new T.MeshLambertMaterial({ color: '#a3aec2' }), wood: new T.MeshLambertMaterial({ color: '#a34a2c' }), iron: new T.MeshLambertMaterial({ color: '#2a2f3c' }), gold: new T.MeshBasicMaterial({ color: '#ffd75a' }),
+  light: new T.MeshBasicMaterial({ map: canvasTex(8, 128, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#ffb648'); q.addColorStop(1, '#fff6d2'); g.fillStyle = q; g.fillRect(0, 0, w, h); }) }),
+  beam: new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvasTex(128, 128, (g, w, h) => { const q = g.createRadialGradient(64, 74, 8, 64, 74, 62); q.addColorStop(0, 'rgba(255,205,110,.75)'); q.addColorStop(1, 'rgba(255,205,110,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); }) }) };
+for (const [k, w, h] of [['light', 1.46, 2.52], ['beam', 3.4, 3.7]]) { const p = doorG[k].attributes.position, u = doorG[k].attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / w + .5, p.getY(i) / h); }
+function door() {
+  const g = new T.Group(), add = (geo, m, x, y, z, to = g) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); to.add(o); return o; };
+  add(doorG.beam, doorM.beam, 0, -.3, -.3); add(doorG.frame, doorM.stone, 0, 0, -.25); add(doorG.light, doorM.light, 0, 0, -.2);
+  const leaf = g.leaf = new T.Group(); leaf.position.set(-.71, 0, .12); g.add(leaf); add(doorG.leaf, doorM.wood, 0, 0, 0, leaf);
+  for (const y of [.5, 1.6]) add(boxG, doorM.iron, .6, y, .09, leaf).scale.set(1.15, .12, .05);
+  add(new T.SphereGeometry(.08, 14, 10), doorM.gold, 1.2, 1.08, .14, leaf);
   return g;
 }
 
@@ -189,7 +198,7 @@ function die() {
 }
 function win() {
   const bonus = Math.max(0, Math.round(300 - G.time * 6)); G.score += 200 + bonus; G.state = 'win'; G.prog = 1.1; P.vx = 0; hud(); save(); Sound.win();
-  burst(portal.position.x, portal.position.y, 60, RAINBOW, 8); say('Made it!', 1.3);
+  burst(portal.position.x, portal.position.y + 1.4, 60, ['#ffd75a', '#fff6d2', '#ffb648', '#ffffff'], 8); say('Made it!', 1.3);
   later(2, () => { G.lvl++; if (G.lvl === LEVELS.length) { G.state = 'done'; card('The rain has stopped', `The wizard crossed the whole city with ${G.score} points. Your best is ${best}. You can keep going into endless rain.`, 'Keep going', true); } else begin(); });
 }
 function begin() { build(); spawn(); G.time = 0; G.state = 'play'; hud(); say(title()); document.activeElement?.blur?.(); }
@@ -249,8 +258,8 @@ const lerpC = (u, hex, k) => u.value.lerp(tint.set(hex), k); let first = true, b
 function draw(dt) {
   const c = cfg(), k = first ? 1 : 1 - Math.exp(-1.6 * dt); first = false;
   lerpC(U.lo, c.lo, k); lerpC(U.hi, c.hi, k); lerpC(U.win, c.win, k); U.night.value += (c.night - U.night.value) * k;
-  U.t.value += dt * (calm ? .35 : 1); gateU.t.value = U.t.value;
-  const pg = G.state === 'menu' ? 1.1 : G.prog; U.prog.value += (pg - U.prog.value) * (1 - Math.exp(-4 * dt)); U.glow.value += ((G.state === 'win' ? 1 : 0) - U.glow.value) * (1 - Math.exp(-4 * dt));
+  U.t.value += dt * (calm ? .35 : 1);
+  const open = G.state === 'win' ? 2 : 1.05 + Math.sin(G.t * .9) * .06; portal.leaf.rotation.y += (-open - portal.leaf.rotation.y) * (1 - Math.exp(-6 * dt)); // ovi on raollaan ja aukeaa perillä
   U.flash.value *= Math.exp(-7 * dt); if (c.storm && G.state === 'play' && (bolt -= dt) < 0) { bolt = rnd(5, 11); U.flash.value = calm ? .12 : .5; Sound.thunder(); }
   const cx = calm ? 0 : P.x / G.W; U.shift.value += (cx - U.shift.value) * (1 - Math.exp(-2 * dt)); cam.position.x = U.shift.value * .9; cam.position.y = .7; cam.lookAt(U.shift.value * .25, 0, 0);
   hemi.intensity = .62 - .12 * U.night.value; sun.intensity = .5 - .08 * U.night.value;
@@ -268,7 +277,7 @@ function draw(dt) {
 
   if (moving) hero.update(dt, { vx: P.vx, vy: P.on ? 0 : P.vy, ground: !!P.on, face: P.face, cheer: G.state === 'win' || G.state === 'done', menu: G.state === 'menu' });
   P.z += ((P.on || P.vy < 0 ? .25 : 1.35) - P.z) * (1 - Math.exp(-14 * dt)); // nousussa hahmo kaartaa ruutujen editse
-  if (G.state === 'win') { const q = clamp((2 - wait - .9) / .8, 0, 1); hero.root.scale.setScalar(SIZE * (1 - q)); P.x += (portal.position.x - P.x) * (1 - Math.exp(-6 * dt)); hero.root.position.set(P.x, P.y + q * 1.5, P.z); }
+  if (G.state === 'win') { const q = clamp((2 - wait - .9) / .8, 0, 1); hero.root.scale.setScalar(SIZE * (1 - q)); P.x += (portal.position.x - P.x) * (1 - Math.exp(-6 * dt)); hero.root.position.set(P.x, P.y, P.z - q * .8); }
   else hero.root.position.set(P.x, P.y, P.z);
   shadow.visible = !!P.on && hero.root.visible; shadow.position.set(P.x, P.y + .015, P.z);
   renderer.render(scene, cam);
