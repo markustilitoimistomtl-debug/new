@@ -1,0 +1,33 @@
+// Kaikki äänet syntetisoidaan: sateen kohina, soinnut ja askeleet, jotka soittavat melodiaa.
+const Sound = (() => {
+  let ac, out, on = true, step = 0, chord = 0, timer;
+  const scale = [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3, 784, 880], mel = [0, 2, 4, 3, 5, 4, 7, 5, 6, 4, 8, 7, 5, 3, 4, 2];
+  function start() {
+    if (ac) { ac.resume(); return; }
+    try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+    out = ac.createGain(); out.gain.value = on ? .8 : 0; out.connect(ac.destination);
+    const b = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < .004 ? 1.6 : .5);
+    const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = b; n.loop = true; f.type = 'lowpass'; f.frequency.value = 1500; g.gain.value = .055;
+    n.connect(f).connect(g).connect(out); n.start();
+    pad(); timer = setInterval(pad, 6000);
+  }
+  function tone(f, len, vol, type = 'sine', to, wait = 0, att = .006) {
+    if (!ac || ac.state !== 'running') return; const t = ac.currentTime + wait, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + len);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(.0004, t + len);
+    o.connect(g).connect(out); o.start(t); o.stop(t + len + .05);
+  }
+  function pad() { if (document.hidden) return; [[130.8, 196, 329.6], [110, 164.8, 261.6], [87.3, 174.6, 220], [98, 146.8, 246.9]][chord++ % 4].forEach(f => { tone(f, 7, .035, 'triangle', 0, 0, 2); tone(f * 1.004, 7, .02, 'sine', 0, 0, 2.4); }); }
+  return {
+    start, get on() { return on; }, toggle() { on = !on; if (out) out.gain.value = on ? .8 : 0; return on; },
+    sleep(v) { if (ac) v ? ac.suspend() : ac.resume(); },
+    jump() { tone(300, .16, .09, 'triangle', 620); }, flap() { tone(520, .2, .07, 'triangle', 1100); tone(90, .16, .05, 'square', 140); },
+    land() { const f = scale[mel[step++ % mel.length]]; tone(f, .8, .13); tone(f * 2, .4, .035); },
+    spring() { tone(220, .4, .14, 'triangle', 1300); }, crack() { tone(190, .14, .06, 'square', 70); },
+    fall() { tone(520, .6, .13, 'triangle', 90); tone(120, .35, .14, 'sine', 45, .5); },
+    win() { step = 0; [0, 2, 3, 5, 7, 8].forEach((i, n) => tone(scale[i], .9, .12, 'triangle', 0, n * .09)); },
+    over() { [5, 3, 2, 0].forEach((i, n) => tone(scale[i] / 2, .8, .13, 'triangle', 0, n * .2)); },
+    thunder() { tone(70, 1.8, .22, 'sawtooth', 28, .25, .08); }
+  };
+})();
