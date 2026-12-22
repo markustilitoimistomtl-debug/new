@@ -110,7 +110,10 @@ const Hero = (() => {
       wing = Math.max(0, wing - dt * 1.7); const w = Math.min(1, wing * 2.5) ; wm.opacity = .25 + .65 * w;
       wings.forEach((g, i) => { const d = i ? 1 : -1; g.scale.setScalar(.42 + .75 * w); g.rotation.y = d * (w > .02 ? Math.sin(time * 62) * .7 * w + .25 : 1.05); });
     }
-    return { root, update, landed: () => { land = .85; }, flap: () => { wing = 1; } };
+    // Haihtuminen: pikselit katoavat satunnaisessa järjestyksessä, kun gone kulkee 0 -> 1
+    const gone = { value: 0 }, seen = new Set();
+    root.traverse(o => { const m = o.material; if (!m || seen.has(m)) return; seen.add(m); m.onBeforeCompile = s => { s.uniforms.gone = gone; s.fragmentShader = 'uniform float gone;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(gone>0.&&fract(sin(dot(floor(gl_FragCoord.xy/4.),vec2(12.99,78.23)))*43758.5)<gone*1.05)discard;'); }; });
+    return { root, fade: v => { gone.value = v; }, update, landed: () => { land = .85; }, flap: () => { wing = 1; } };
   }
   return { create };
 })();

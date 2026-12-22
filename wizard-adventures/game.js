@@ -47,26 +47,33 @@ const trailG = new T.PlaneGeometry(1, 1).translate(0, .5, 0);
 const shadow = new T.Mesh(new T.CircleGeometry(.5, 24).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#0a0d16', transparent: true, opacity: .4, depthWrite: false }));
 world.add(shadow);
 
-/* Kristallipallot: neljä joka tasolla, halkaisija noin puolet ruudusta. Ovi aukeaa, kun kaikki on kerätty. */
+/* Kristallipallot: neljä joka tasolla, halkaisija noin puolet ruudusta. Pallo istuu aina ruudun päällä ja valuu sen mukana. */
 const NO = 4, orbs = [], ballG = new T.SphereGeometry(.3, 26, 20), baseG = new T.CylinderGeometry(.13, .21, .13, 20);
-const ballM = new T.MeshPhongMaterial({ shininess: 140, specular: '#ffffff', emissive: '#5a1fa8', emissiveIntensity: .55, map: canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#a45cf0'; g.fillRect(0, 0, w, h); for (let i = 0; i < 26; i++) { const x = rnd(0, w), y = rnd(8, h - 8), r = rnd(5, 17), q = g.createRadialGradient(x, y, 0, x, y, r), c = ['255,190,250', '120,70,220', '235,215,255'][i % 3]; q.addColorStop(0, `rgba(${c},.8)`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); } }) });
+const ballM = new T.MeshPhongMaterial({ shininess: 160, specular: '#ffffff', color: '#e4e0f2', emissive: '#4a2a80', emissiveIntensity: .3, map: canvasTex(128, 64, (g, w, h) => { // valkoinen kristalli, vaaleita särmiä
+  g.fillStyle = '#f4f2fb'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 34; i++) { const x = rnd(0, w), y = rnd(0, h); g.fillStyle = ['rgba(255,255,255,.9)', 'rgba(150,140,190,.5)', 'rgba(222,232,250,.7)'][i % 3]; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-18, 18), y + rnd(-14, 14)); g.lineTo(x + rnd(-18, 18), y + rnd(-14, 14)); g.fill(); }
+}) });
 const baseM = new T.MeshLambertMaterial({ color: '#f7b52c' }), shineM = new T.MeshBasicMaterial({ color: '#ffffff' });
-const auraM = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvasTex(64, 64, g => { const q = g.createRadialGradient(32, 32, 8, 32, 32, 32); q.addColorStop(0, 'rgba(225,180,255,.8)'); q.addColorStop(1, 'rgba(225,180,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }) });
+const auraM = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvasTex(64, 64, g => { const q = g.createRadialGradient(32, 32, 9, 32, 32, 32); q.addColorStop(0, 'rgba(150,60,255,1)'); q.addColorStop(.45, 'rgba(150,60,255,.55)'); q.addColorStop(1, 'rgba(150,60,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }) });
 for (let i = 0; i < NO; i++) {
-  const m = new T.Group(), ball = new T.Mesh(ballG, ballM), base = new T.Mesh(baseG, baseM), shine = new T.Mesh(ballG, shineM), aura = new T.Mesh(new T.PlaneGeometry(1.5, 1.5), auraM);
+  const m = new T.Group(), ball = new T.Mesh(ballG, ballM), base = new T.Mesh(baseG, baseM), shine = new T.Mesh(ballG, shineM), aura = new T.Mesh(new T.PlaneGeometry(1.9, 1.9), auraM);
   base.position.y = -.33; shine.scale.set(.2, .26, .1); shine.position.set(-.11, .13, .24); aura.position.z = -.3; m.add(aura, ball, base, shine); world.add(m); orbs.push({ m, ball, x: 0, y: 0, got: false });
 }
 const found = () => orbs.filter(o => o.got).length;
-function placeOrbs(keep) { // yksi pallo kuhunkin neljännekseen, korkeus vaihtelee
-  const a = left.x1 + .7, w = (right.x0 - .7 - a) / NO, up = Math.random() < .5;
-  orbs.forEach((o, i) => { o.x = a + w * (i + rnd(.3, .7)); o.y = left.y + ((i % 2 === 0) === up ? rnd(2, 3.6) : rnd(-2.2, .4)); if (!keep) o.got = false; });
+function placeOrbs(keep) { // yksi pallo kuhunkin neljännekseen, näkyvissä olevan ruudun päälle
+  orbs.forEach((o, i) => {
+    if (!keep) o.got = false; if (o.got) return;
+    const L = G.lanes[Math.floor((i + .5) * G.lanes.length / NO)], aim = rnd(-.05, .32) * G.H;
+    o.t = L.list.filter(t => !t.orb).sort((a, b) => Math.abs(a.y - aim) - Math.abs(b.y - aim))[0]; o.t.orb = o; dress(o.t); seat(o);
+  });
 }
+const seat = o => { o.x = xOf(o.t); o.y = topOf(o.t) + .39; };
 
 /* Tila */
 const G = { W: 30, H: 17, state: 'menu', lvl: 0, lives: 3, score: 0, time: 0, t: 0, prog: 0, tiles: [], lanes: [] };
 const P = { x: 0, y: 0, vx: 0, vy: 0, on: null, face: 1, coy: 0, buf: 0, air: 1, z: .2 };
 const In = { l: 0, r: 0, j: 0 };
-let left, right, portal, deco = [], best = 0;
+let left, right, deco = [], best = 0;
 try { best = +localStorage.getItem('wizard-adventures.best') || 0; } catch (e) {}
 
 /* Pikselihiukkaset (roiskeet) ja ikkunassa valuvat pikselipisarat */
@@ -86,7 +93,7 @@ function rhythm(o, base, stop, dt) {
 
 const cfg = () => levelAt(G.lvl);
 function dress(t) { // arvo ruudulle tyyppi ja lisukkeet
-  const c = cfg(), r = Math.random();
+  const c = cfg(), r = t.orb ? 1 : Math.random(); // pallon alla on aina tavallinen ruutu
   t.kind = r < c.crack ? 'crack' : r < c.crack + c.spring ? 'spring' : ['white', 'grey', 'black', 'white'][Math.random() * 4 | 0];
   t.w = c.w * rnd(.88, 1.12); t.h = t.w; t.dx = rnd(-.35, .35); t.used = false; t.broke = 0; t.dip = 0; t.ph = rnd(0, 6.28);
   t.mesh.material = MATS[t.kind]; t.mesh.scale.set(t.w, t.h, t.w * .8); t.mesh.visible = t.trail.visible = true;
@@ -99,7 +106,6 @@ function build(keep) {
   const { W, H } = G, c = cfg(), lw = W > 22 ? 3.4 : 2.5, ry = H * (W / H < .8 ? .07 : -.1);
   left = { x0: -W / 2 - 2, x1: -W / 2 + lw, y: ry }; right = { x0: W / 2 - lw, x1: W / 2 + 2, y: ry + (G.lvl % 3) * H * .07 };
   roof(left); roof(right);
-  portal = door(); portal.position.set(W / 2 - lw / 2 + .15, right.y, -.6); world.add(portal); deco.push(portal);
   const gapW = right.x0 - left.x1, n = Math.max(3, Math.round(gapW / 2.55)), st = gapW / n;
   for (let i = 0; i < n; i++) {
     const L = { x: left.x1 + st * (i + .5), base: c.v * rnd(.82, 1.18), list: [] }; G.lanes.push(L);
@@ -124,23 +130,10 @@ function roof(r) {
   const w = r.x1 - r.x0, cx = (r.x0 + r.x1) / 2, h = 16, add = (m, sx, sy, sz, x, y, z) => { const b = new T.Mesh(boxG, m); b.scale.set(sx, sy, sz); b.position.set(x, y, z); world.add(b); deco.push(b); };
   add(wallM, w - .3, h, 2.6, cx + (r === left ? -.15 : .15), r.y - h / 2 - .3, -.3); add(capM, w, .34, 3.2, cx, r.y - .17, -.2); add(capD, w - .14, .2, 2.95, cx, r.y - .44, -.25);
 }
-// Maali: velhon kotiovi, josta loistaa lämmin valo
-const arch = (w, h) => { const s = new T.Shape(), r = w / 2; s.moveTo(-r, 0); s.lineTo(-r, h - r); s.absarc(0, h - r, r, Math.PI, 0, true); s.lineTo(r, 0); return s; };
-const solid = (s, d) => new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 20 });
-const frameS = arch(1.9, 2.75); frameS.holes.push(arch(1.44, 2.5));
-const doorG = { frame: solid(frameS, .5), light: new T.ShapeGeometry(arch(1.46, 2.52), 20), leaf: solid(arch(1.42, 2.48), .09).translate(.71, 0, 0), beam: new T.ShapeGeometry(arch(3.4, 3.7), 24) };
-const doorM = { stone: new T.MeshLambertMaterial({ color: '#a3aec2' }), wood: new T.MeshLambertMaterial({ color: '#a34a2c' }), iron: new T.MeshLambertMaterial({ color: '#2a2f3c' }), gold: new T.MeshBasicMaterial({ color: '#ffd75a' }),
-  light: new T.MeshBasicMaterial({ map: canvasTex(8, 128, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#ffb648'); q.addColorStop(1, '#fff6d2'); g.fillStyle = q; g.fillRect(0, 0, w, h); }) }),
-  beam: new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvasTex(128, 128, (g, w, h) => { const q = g.createRadialGradient(64, 74, 8, 64, 74, 62); q.addColorStop(0, 'rgba(255,205,110,.75)'); q.addColorStop(1, 'rgba(255,205,110,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); }) }) };
-for (const [k, w, h] of [['light', 1.46, 2.52], ['beam', 3.4, 3.7]]) { const p = doorG[k].attributes.position, u = doorG[k].attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / w + .5, p.getY(i) / h); }
-function door() {
-  const g = new T.Group(), add = (geo, m, x, y, z, to = g) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); to.add(o); return o; };
-  add(doorG.beam, doorM.beam, 0, -.3, -.3); add(doorG.frame, doorM.stone, 0, 0, -.25); add(doorG.light, doorM.light, 0, 0, -.2);
-  const leaf = g.leaf = new T.Group(); leaf.position.set(-.71, 0, .12); g.add(leaf); add(doorG.leaf, doorM.wood, 0, 0, 0, leaf);
-  for (const y of [.5, 1.6]) add(boxG, doorM.iron, .6, y, .09, leaf).scale.set(1.15, .12, .05);
-  add(new T.SphereGeometry(.08, 14, 10), doorM.gold, 1.2, 1.08, .14, leaf);
-  return g;
-}
+/* Höyry: pehmeitä pilviä, jotka nousevat ja haihtuvat */
+const steamT = canvasTex(64, 64, g => { const q = g.createRadialGradient(32, 32, 2, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,.85)'); q.addColorStop(.5, 'rgba(255,255,255,.35)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
+const steam = Array.from({ length: 70 }, () => { const m = new T.Sprite(new T.SpriteMaterial({ map: steamT, transparent: true, depthWrite: false })); m.visible = false; world.add(m); return { m, l: 0 }; }); let si = 0;
+function puff(x, y, col, size, life, up) { const p = steam[si = (si + 1) % steam.length]; Object.assign(p, { x, y, l: life, max: life, size, vx: rnd(-.5, .5), up: up * rnd(.7, 1.3), ph: rnd(0, 6.28), a: rnd(.45, .85) }); p.m.material.color.set(col); p.m.material.rotation = p.ph; }
 
 /* Koko: maailma on aina ruudun levyinen, joten matka on vasemmasta reunasta oikeaan. */
 function resize() {
@@ -193,10 +186,11 @@ function step(dt) {
   }
   P.x = clamp(P.x, -G.W / 2 + .5, G.W / 2 - .5); if (P.y > H / 2 - 1.2) { P.y = H / 2 - 1.2; P.vy = Math.min(P.vy, 0); }
   const a = left.x1, b = right.x0; G.prog = Math.max(G.prog, clamp((P.x - a) / (b - a), 0, 1));
+  for (const o of orbs) if (!o.got) seat(o);
   for (const o of orbs) if (!o.got && Math.abs(P.x - o.x) < .8 && Math.abs(P.y + .85 - o.y) < 1.2) {
-    o.got = true; G.score += 100; Sound.orb(found()); burst(o.x, o.y, 22, ['#c98bff', '#ffd6ff', '#ffffff', '#f7b52c'], 5); hud(); if (found() === NO) { say('The door is open!', 1.5); Sound.door(); }
+    o.got = true; o.t.orb = null; G.score += 100; Sound.orb(found()); burst(o.x, o.y, 22, ['#ffffff', '#e6dcff', '#a45cff', '#f7b52c'], 5); hud(); if (found() === NO) { say('To the right rooftop!', 1.7); Sound.ready(); }
   }
-  if (P.on === right && found() === NO) win();
+  if (P.on === right && found() === NO && P.x > right.x0 + .35) win();
   else if (P.y < -H / 2 - 1.6) die();
 }
 function touch(o, y) {
@@ -208,7 +202,7 @@ function touch(o, y) {
 }
 
 /* Pelin kulku */
-let wait = 0, next = null, sayT = 0;
+const END = 3; let wait = 0, next = null, sayT = 0;
 const later = (s, f) => { wait = s; next = f; };
 function say(s, d = 1.7) { $('say').firstElementChild.innerHTML = s; $('say').classList.add('on'); sayT = d; }
 function die() {
@@ -217,8 +211,8 @@ function die() {
 }
 function win() {
   const bonus = Math.max(0, Math.round(300 - G.time * 6)); G.score += 200 + bonus; G.state = 'win'; G.prog = 1.1; P.vx = 0; hud(); save(); Sound.win();
-  burst(portal.position.x, portal.position.y + 1.4, 60, ['#ffd75a', '#fff6d2', '#ffb648', '#ffffff'], 8); say('Made it!', 1.3);
-  later(2, () => { G.lvl++; if (G.lvl === LEVELS.length) { G.state = 'done'; card('The rain has stopped', `The wizard crossed the whole city with ${G.score} points. Your best is ${best}. You can keep going into endless rain.`, 'Keep going', true); } else begin(); });
+  Sound.steam(); say('Made it!', 1.5);
+  later(END, () => { G.lvl++; if (G.lvl === LEVELS.length) { G.state = 'done'; card('The rain has stopped', `The wizard crossed the whole city with ${G.score} points. Your best is ${best}. You can keep going into endless rain.`, 'Keep going', true); } else begin(); });
 }
 function begin() { build(); spawn(); G.time = 0; G.state = 'play'; hud(); say(title()); document.activeElement?.blur?.(); }
 function save() { if (G.score > best) { best = G.score; try { localStorage.setItem('wizard-adventures.best', best); } catch (e) {} } }
@@ -273,18 +267,17 @@ for (const n of ['pointerup', 'pointercancel']) { pad.addEventListener(n, let0);
 addEventListener('contextmenu', e => e.preventDefault());
 
 /* Piirto */
-const lerpC = (u, hex, k) => u.value.lerp(tint.set(hex), k); let first = true, bolt = 6;
+const lerpC = (u, hex, k) => u.value.lerp(tint.set(hex), k); let first = true, bolt = 6, puffT = 0;
 function draw(dt) {
   const c = cfg(), k = first ? 1 : 1 - Math.exp(-1.6 * dt); first = false;
   lerpC(U.lo, c.lo, k); lerpC(U.hi, c.hi, k); lerpC(U.win, c.win, k); U.night.value += (c.night - U.night.value) * k;
   U.t.value += dt * (calm ? .35 : 1);
-  const open = G.state === 'win' ? 2 : found() === NO ? 1.15 + Math.sin(G.t * .9) * .06 : .04; portal.leaf.rotation.y += (-open - portal.leaf.rotation.y) * (1 - Math.exp(-6 * dt)); // kiinni, kunnes kristallipallot on kerätty
   U.flash.value *= Math.exp(-7 * dt); if (c.storm && G.state === 'play' && (bolt -= dt) < 0) { bolt = rnd(5, 11); U.flash.value = calm ? .12 : .5; Sound.thunder(); }
   const cx = calm ? 0 : P.x / G.W; U.shift.value += (cx - U.shift.value) * (1 - Math.exp(-2 * dt)); cam.position.x = U.shift.value * .9; cam.position.y = .7; cam.lookAt(U.shift.value * .25, 0, 0);
   hemi.intensity = .62 - .12 * U.night.value; sun.intensity = .5 - .08 * U.night.value;
 
   for (const t of G.tiles) { const x = xOf(t), y = topOf(t), sh = t.broke > 0 && t.broke < 9 ? rnd(-.05, .05) : 0; t.mesh.position.set(x + sh, y - t.h / 2, -.1); t.trail.position.set(x, y - .1, -.8); }
-  orbs.forEach((o, i) => { o.m.visible = !o.got; o.m.position.set(o.x, o.y + Math.sin(G.t * 1.8 + i * 1.6) * .1, .95); o.ball.rotation.y = G.t * .7 + i; });
+  orbs.forEach((o, i) => { o.m.visible = !o.got; if (o.t && !o.got) seat(o); o.m.position.set(o.x, o.y, .15); o.ball.rotation.y = G.t * .7 + i; });
   const M = G.H * .62; let moving = G.state !== 'pause';
   drips.forEach((d, i) => {
     if (moving) { rhythm(d, d.base, .7, dt); d.y -= d.v * dt; if (d.y < -M) { d.y = M; d.x = rnd(-G.W / 2 - 2, G.W / 2 + 2); } }
@@ -297,9 +290,20 @@ function draw(dt) {
 
   if (moving) hero.update(dt, { vx: P.vx, vy: P.on ? 0 : P.vy, ground: !!P.on, face: P.face, cheer: G.state === 'win' || G.state === 'done', menu: G.state === 'menu' });
   P.z += ((P.on || P.vy < 0 ? .25 : 1.35) - P.z) * (1 - Math.exp(-14 * dt)); // nousussa hahmo kaartaa ruutujen editse
-  if (G.state === 'win') { const q = clamp((2 - wait - .9) / .8, 0, 1); hero.root.scale.setScalar(SIZE * (1 - q)); P.x += (portal.position.x - P.x) * (1 - Math.exp(-6 * dt)); hero.root.position.set(P.x, P.y, P.z - q * .8); }
+  // Tason lopussa velho hajoaa pikseleiksi ja kohoaa höyrynä ilmaan; jo ennen sitä katto höyryää merkkinä maalista.
+  const q = G.state === 'win' ? clamp((END - wait - .55) / 1.35, 0, 1) : 0; hero.fade(q);
+  if (moving) {
+    puffT -= dt;
+    if (puffT < 0) {
+      if (G.state === 'win' && wait > .9 && wait < END - .3) { puffT = .03; puff(P.x + rnd(-.45, .45), P.y + rnd(.1, 1.2) + q * 1.4, ['#ffffff', '#efe6ff', '#cfa8ff'][Math.random() * 3 | 0], rnd(.8, 1.7), rnd(1, 1.8), 2.6); }
+      else if (G.state === 'play' && found() === NO) { puffT = .16; puff(rnd(right.x0 + .3, G.W / 2 - .2), right.y + .1, ['#ffffff', '#cfa8ff'][Math.random() * 2 | 0], rnd(.6, 1.1), rnd(1, 1.7), 1.2); }
+      else puffT = .05;
+    }
+  }
+  for (const p of steam) { p.m.visible = p.l > 0; if (p.l <= 0) continue; if (moving) { p.l -= dt; p.y += p.up * dt; p.x += (p.vx + Math.sin(p.ph + p.l * 3) * .5) * dt; } const k = clamp(p.l / p.max, 0, 1); p.m.position.set(p.x, p.y, 1.2); p.m.scale.setScalar(p.size * (1.9 - k)); p.m.material.opacity = p.a * Math.min(1, (1 - k) * 6) * k; }
+  if (q > 0) { hero.root.scale.set(SIZE * (1 - q * .3), SIZE * (1 + q * .7), SIZE * (1 - q * .3)); hero.root.position.set(P.x + Math.sin(q * 7) * .12 * q, P.y + q * q * 1.9, P.z); }
   else hero.root.position.set(P.x, P.y, P.z);
-  shadow.visible = !!P.on && hero.root.visible; shadow.position.set(P.x, P.y + .015, P.z);
+  shadow.visible = !!P.on && hero.root.visible && q < .05; shadow.position.set(P.x, P.y + .015, P.z);
   renderer.render(scene, cam);
 }
 let last = 0, acc = 0;
