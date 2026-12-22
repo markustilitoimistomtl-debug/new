@@ -6,18 +6,19 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
    crack/spring = erikoisruutujen osuus, sway = sivuttaisliike. scroll = vierivä rata, facade = talon ikkunalaudat, panes = putoavat ikkunat. lo/hi/win = kuvan varjot, valot ja ikkunat. */
 const M1 = 'music-1.mp3', M2 = 'music-2.mp3', M3 = 'music-3.mp3';
 // Revontulien värit: horisontti, zeniitti ja neljä verhoa
-const BLUE = ['#dbf2ff', '#66adf2', '#5999fa', '#bdf7ff', '#427aeb', '#9edbff'], SUNSET = ['#ffe3b8', '#e8799a', '#ff9d6b', '#fff0c4', '#b45cc0', '#ffc09a'], NORTH = ['#17324f', '#0b1233', '#2fd49a', '#8dffc9', '#2a6fd0', '#7a5cf0'], VIOLET = ['#efe4ff', '#9a86ee', '#7d5cf0', '#f6d8ff', '#5f8df5', '#d3b4ff'], EMBER = ['#5a2440', '#1c1034', '#ff7a3c', '#ffcf6b', '#c42f63', '#ff9a5c'];
+const BLUE = ['#dbf2ff', '#66adf2', '#5999fa', '#bdf7ff', '#427aeb', '#9edbff'], SUNSET = ['#ffe3b8', '#e8799a', '#ff9d6b', '#fff0c4', '#b45cc0', '#ffc09a'], NORTH = ['#17324f', '#0b1233', '#2fd49a', '#8dffc9', '#2a6fd0', '#7a5cf0'], VIOLET = ['#efe4ff', '#9a86ee', '#7d5cf0', '#f6d8ff', '#5f8df5', '#d3b4ff'], WATER = ['#0f6f9e', '#1fb5b8', '#0e5fae', '#5ff0dc', '#1590c8', '#36d6c8'], EMBER = ['#5a2440', '#1c1034', '#ff7a3c', '#ffcf6b', '#c42f63', '#ff9a5c'];
 const LEVELS = [
   { music: 'music-1.mp3', name: 'Morning rain',   v: 1.25, w: 1.2,  gap: 4.0, stop: .6,  crack: 0,   spring: .05, sway: 0,   lo: '#59606e', hi: '#eef0f6', win: '#fff1d8', night: 0 },
   { music: 'music-1.mp3', name: 'Misty forest',v: 1.45, w: 1.17, gap: 4.1, stop: .55, crack: 0,   spring: .12, sway: 0,   scroll: 1, orbs: 6, bg: 'forest', lo: '#4d6677', hi: '#dff0f5', win: '#ffe6b8', night: .15 },
   { music: 'music-2.mp3', name: 'Sixteen windows', facade: 1, orbs: 0, bg: 'house',v: 1.6,  w: 1.14, gap: 4.2, stop: .5,  crack: .25, spring: .1,  sway: 0,   lo: '#5d5570', hi: '#f7dfe6', win: '#ffd9a0', night: .3 },
   { music: 'music-3.mp3', name: 'Rainy street', facade: 1, scroll: 1, orbs: 6, bg: 'row', v: 1.9, w: 1.1, gap: 4.3, stop: .42, crack: 0, spring: 0, sway: 0, lo: '#43366e', hi: '#d2b6ea', win: '#ff9ccb', night: 0 },
   { music: 'music-2.mp3', name: 'Aurora windows', panes: 1, scroll: 1, orbs: 6, bg: 'aurora', v: 1.05, w: 1.7, gap: 4.9, stop: .4, crack: 0, spring: 0, sway: 0, lo: '#3d5470', hi: '#c9d6f2', win: '#ffd08a', night: 0 },
-  { name: 'Thunderstorm',    v: 2.1,  w: 1.08,  gap: 4.3, stop: .4,  crack: .32, spring: .15, sway: .8,  lo: '#28405a', hi: '#a9c4dc', win: '#ffe2a0', night: 1, storm: 1 },
-  // Tasot 7–24. up = kuljettimet nousevat, mix = joka toinen kaista nousee, ghost = vilkkuvat ruudut, hex = pökerryttävät ruudut ja ikkunat, bounce = kaikki ruudut pomputtavat,
+  { music: M1, name: 'Stone river', river: 1, orbs: 0, bg: 'river', pal: WATER, fish: 30, step: [1.5, 3], v: 1, w: 1, gap: 4, stop: 0, crack: 0, spring: 0, sway: 0, night: 0, tip: 'Hop the stones and snatch the fish. Every tenth is magic.' },
+  // river = joki, jonka kivillä hypitään: fish = kalojen määrä, rocks = taivaalta putoavat lohkareet, sink = kivi vajoaa jalkojen alla (yks/s), step = kivien välit.
+  // Tasot 9–24. up = kuljettimet nousevat, mix = joka toinen kaista nousee, ghost = vilkkuvat ruudut, hex = pökerryttävät ruudut ja ikkunat, bounce = kaikki ruudut pomputtavat,
   // phx = feeniks, wind = tuuli, shut = ikkunat sulkeutuvat (s), need = ikkunoiden määrä, dim/light = pimeys, still/freeze = mikä pysäyttää ruudut, tip = tason sääntö pelaajalle.
-  { music: M3, name: 'Rising steam', up: 1, v: 1.35, w: 1.2, gap: 4.1, stop: .5, crack: 0, spring: .06, sway: 0, lo: '#7a4a5c', hi: '#ffe2c4', win: '#fff0c8', night: 0, tip: 'The steam lifts every tile. Jump off before the top.' },
-  { music: M1, name: 'Will-o-the-wisps', scroll: 1, orbs: 6, bg: 'forest', ghost: .45, v: 1.3, w: 1.2, gap: 3.9, stop: .55, crack: 0, spring: .06, sway: 0, lo: '#4d6677', hi: '#dff0f5', win: '#ffe6b8', night: .3, dim: '#8fa6d8', light: .85, tip: 'Glowing tiles fade in and out. Watch the rhythm.' },
+  { music: M3, name: 'Rockfall rapids', river: 1, scroll: 1, orbs: 0, bg: 'river', pal: WATER, dim: '#ffe9d2', fish: 60, rocks: 6, step: [2, 4.4], v: 1, w: 1, gap: 4, stop: 0, crack: 0, spring: 0, sway: 0, night: 0, tip: 'Each fish makes the river longer. Dodge the falling rocks!' },
+  { music: M2, name: 'Sinking stones', river: 1, scroll: 1, orbs: 0, bg: 'pixel', pal: WATER, fish: 60, sink: .6, step: [1.8, 4], v: 1, w: 1, gap: 4, stop: 0, crack: 0, spring: 0, sway: 0, night: 0, tip: 'These stones sink under your feet. Keep moving!' },
   { music: M2, name: 'Night shift', facade: 1, orbs: 0, bg: 'house', shut: 8, need: 10, v: 1, w: 1, gap: 4, stop: 0, crack: 0, spring: 0, sway: 0, lo: '#28304a', hi: '#a9c4dc', win: '#ffd9a0', night: 1, dim: '#4a5a94', light: .6, tip: 'Windows close again. Keep 10 open at once, or fill a row.' },
   { music: M3, name: 'Rubber rain', bounce: 1, scroll: 1, orbs: 6, v: 1.4, w: 1.35, gap: 4.4, stop: .5, crack: 0, spring: 0, sway: .3, lo: '#4a1f6b', hi: '#ffb3e6', win: '#8ff5ff', night: .5, tip: 'Every tile bounces. Hold jump to fly higher.' },
   { music: M2, name: 'Window lifts', panes: 1, mix: 1, phx: 1, scroll: 1, orbs: 6, bg: 'aurora', pal: SUNSET, v: 1.2, w: 1.7, gap: 4.9, stop: .3, crack: 0, spring: 0, sway: 0, night: 0, tip: 'Some windows rise, some fall. A golden glint hides the phoenix.' },
@@ -146,19 +147,20 @@ function build(keep, oldW) {
   for (const t of G.tiles) world.remove(t.mesh, t.trail);
   for (const d of deco) world.remove(d);
   deco = []; G.tiles = []; G.lanes = [];
-  const { W, H } = G, c = cfg(), lw = W > 22 ? 3.4 : 2.5, ry = H * (W / H < .8 ? .07 : -.1);
+  const { W, H } = G, c = cfg(), lw = W > 22 ? 3.4 : 2.5, ry = H * (W / H < .8 && !c.river ? .07 : -.1);
   for (const w of wins) world.remove(w.g, w.sill); wins.length = 0;
-  Object.assign(Q, { f: 1, k: 1, run: 7.2, jump: 14.6 }); dripM.visible = dripT.visible = c.bg !== 'aurora' && (!c.facade || !!c.scroll); G.freeze = 0; G.flow = 1; G.ln = 0;
+  Object.assign(Q, { f: 1, k: 1, run: 7.2, jump: 14.6 }); clearRiver(keep); dripM.visible = dripT.visible = c.bg !== 'aurora' && !c.river && (!c.facade || !!c.scroll); G.freeze = 0; G.flow = 1; G.ln = 0;
   U.dim.value.set(c.dim || '#ffffff'); paneM.color.set(c.dim || '#ffffff'); (c.pal || BLUE).forEach((p, i) => U.pal.value[i].set(p)); panesOpen = 0; if (c.panes) paneSetup();
   if (keep) G.cam *= W / (oldW || W); else { G.cam = 0; G.ext = 0; G.roll = false; } G.camV = 0; cloud.on = false;
   bg.use(c.bg || 'city');
   if (c.facade) facade(keep); else {
   view.h = Math.max(H, W * 9 / 16); view.w = view.h * 16 / 9; view.x = view.y = 0;
   left = { x0: -W / 2 - 2, x1: -W / 2 + lw, y: ry }; const e = W * (len() - .5);
-  right = { x0: e - lw, x1: e + 2, goal: e - lw, y: ry + (G.lvl % 3) * H * .07 * (c.scroll || c.up ? 0 : 1) };
+  right = { x0: e - lw, x1: e + 2, goal: e - lw, y: ry + (G.lvl % 3) * H * .07 * (c.scroll || c.up || c.river ? 0 : 1) };
   roof(left); roof(right);
+  if (c.river) { const z = c.bg === 'river' ? 1.42 : 1; view.h = H * z; view.w = view.h * 16 / 9; view.y = c.bg === 'river' ? -H * .017 : 0; for (const o of orbs) { o.t = null; o.show = 0; o.on = false; if (!keep) o.got = o.lost = false; } addStones(left.x1, right.goal); } else {
   addLanes(left.x1, right.x0);
-  placeOrbs(keep); }
+  placeOrbs(keep); } }
   drips.length = 0;
   for (let i = 0; i < ND; i++) { drips.push({ x: rnd(0, W + 4), y: rnd(-H * .65, H * .65), z: rnd(-5, -1.6), s: [.1, .14, .2, .28][Math.random() * 4 | 0], len: rnd(.6, 3), v: 0, goal: 0, wait: rnd(0, 3), base: rnd(.35, 1.1) }); dripM.setColorAt(i, tint.set([...FALLING, RAINBOW[i % 5]][Math.random() * 6 | 0])); }
   dripM.instanceColor.needsUpdate = true;
@@ -174,8 +176,69 @@ function addLanes(a, b, born = 1) {
     }
   }
 }
-/* Höyry: pehmeitä pilviä, jotka nousevat ja haihtuvat */
 const steamT = canvasTex(64, 64, g => { const q = g.createRadialGradient(32, 32, 2, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,.85)'); q.addColorStop(.5, 'rgba(255,255,255,.35)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
+const steamTex = () => steamT;
+/* Joki: kivet ovat paikallaan, kalat hyppivät niiden välistä ja seitsemännellä tasolla taivaalta putoaa kuusi lohkaretta. */
+const PX = .095, DRIFT = .8, stones = [], boulders = [], SPRAY = ['#ffffff', '#c9fbff', '#7fe6ee', '#3fb6dc'], pondY = () => -G.H * .43; // PX = kiven pikselin koko
+const kinds = {}, stoneMats = (w, h, i) => kinds[w + '.' + h + '.' + i] || (kinds[w + '.' + h + '.' + i] = River.rock(w, h, i * 31 + w, true)), planeG = new T.PlaneGeometry(1, 1);
+let fishN = 0, fishWait = 0, caught = 0, rockN = 0, rockAt = 0, rockWait = 0; const school = Array.from({ length: 5 }, () => { const f = River.fish(); f.on = false; f.glow = new T.Sprite(new T.SpriteMaterial({ map: steamTex(), color: '#ffcf3a', transparent: true, depthWrite: false })); f.glow.visible = false; world.add(f.root, f.glow); return f; });
+const charm = new T.Sprite(new T.SpriteMaterial({ map: steamTex(), color: '#ffcf3a', transparent: true, opacity: .8, depthWrite: false })); charm.visible = false; world.add(charm);
+function clearRiver(keep) {
+  for (const s of stones) world.remove(s.m); for (const b of boulders) world.remove(b.m, b.sh); stones.length = boulders.length = 0; for (const f of school) f.on = f.root.visible = f.glow.visible = false;
+  P.magic = P.leap = 0; charm.visible = false; if (keep) return; fishN = caught = rockN = 0; fishWait = 1.2; rockAt = G.W * -.2; rockWait = 2;
+}
+function addStones(a, b, born = 1) { // kiviä rannalta rannalle; väli mahtuu aina yhteen hyppyyn ja korkeusero on kohtuullinen
+  const [g0, g1] = cfg().step, hi = right.y - .3, lo = Math.max(-G.H * (cfg().bg === 'river' ? .32 : .36), hi - 4.2), set = []; let x = a, y = stones.length ? stones[stones.length - 1].y : hi - .4;
+  for (;;) { const gap = rnd(g0, g1), w = [20, 25, 30][Math.random() * 3 | 0]; if (x + gap + w * PX > b - 1.2) break; set.push({ gap, w }); x += gap + w * PX; }
+  const extra = (b - x - (g0 + g1) / 2) / (set.length + 1); x = a;
+  if (!born) { set.unshift({ gap: .3, w: 30, first: 1 }); y = right.y - .3; } // väistyvän rannan paikalle nousee heti iso kivi
+  for (const { gap, w, first } of set) {
+    const h = 15 + (Math.random() * 3 | 0) * 2, W = w * PX; x += first ? gap : Math.max(1.2, gap + extra - (born ? 0 : 3.1 / Math.max(1, set.length - 1))); if (!first) y = clamp(y + rnd(-2.1, 2.1), lo, hi); const mats = stoneMats(w, h, Math.random() * 4 | 0), m = new T.Mesh(planeG, mats[0]);
+    m.scale.set(W, h * PX, 1); world.add(m); stones.push({ stone: 1, x0: x, x1: x + W, y, base: y, dip: 0, h: h * PX, m, mats, born: first ? .5 : born, used: false }); x += W;
+  }
+}
+function leapFish() { // kala ponnistaa vedestä, lentää heittoparaabelin ja sukeltaa takaisin
+  const f = school.find(f => !f.on); if (!f) return; const L = Math.max(left.x1 + 1.5, G.cam - G.W / 2 + 2), R = Math.min(G.cam + G.W / 2 - 2, right.x0 - 1), near = Math.random() < .6 ? P.x + rnd(2, 8) : rnd(L, R);
+  const magic = ++fishN % 10 === 0, dir = Math.random() < .5 ? -1 : 1, y0 = pondY() + rnd(0, G.H * .1), top = clamp(P.y + rnd(.6, 3.4), y0 + 3.5, G.H * .3), vy = Math.sqrt(2 * 17 * (top - y0));
+  const vx = dir * rnd(1.6, 3.8); Object.assign(f, { on: true, magic, x: Math.max(left.x1 + .6, clamp(near, L, R) - vx * vy / 17), y: y0, y0, vx, vy, s: rnd(.72, 1.02) * (magic ? 1.15 : 1), t: 0, roll: rnd(-.5, .5), spin: rnd(-1.3, 1.3), yaw: rnd(.25, .6) });
+  f.m.color.set(magic ? '#ffd24a' : '#ffffff'); f.m.emissive.set(magic ? '#ff9a00' : '#ffffff'); f.m.emissiveIntensity = magic ? .45 : .1; splash(f.x, y0, 12);
+}
+function splash(x, y, n) { burst(x, y + .1, n, SPRAY, 4.6); for (let i = 0; i < 3; i++) puff(x + rnd(-.4, .4), y, '#e6fdff', rnd(.5, .9), rnd(.35, .6), .7); if (Math.abs(x - G.cam) < G.W / 2) Sound.splash(n / 34); }
+function drift(dt) { // kivi ajelehtii hitaasti vasemmalle velhon alla ja palaa itsestään paikalleen; väli seuraavaan ei kasva yli hypyn
+  for (let i = 0; i < stones.length; i++) { const s = stones[i], a = stones[i - 1], b = stones[i + 1], w = s.x1 - s.x0; s.home ??= s.x0; let x = s.x0;
+    if (P.on === s && G.state === 'play') { x = Math.max(x - DRIFT * dt, (a ? a.x1 : left.x1) + .3, (b ? b.x0 : right.x0) - 5 - w); x = Math.min(x, s.x0); P.x += x - s.x0; if (x < s.x0 && Math.random() < dt * 9) burst(s.x0 + .1, s.y - s.h * .75, 1, SPRAY, 1.2); }
+    else if (x < s.home) x = Math.max(x, Math.min(x + DRIFT * .7 * dt, s.home, (b ? b.x0 : right.x0) - .3 - w));
+    s.x0 = x; s.x1 = x + w; }
+}
+function riverStep(dt) {
+  const c = cfg(); drift(dt);
+  for (const s of stones) { if (s.born < 1) s.born = Math.min(1, s.born + dt * 1.8); if (c.sink && P.on === s) s.dip += c.sink * dt; else s.dip += ((P.on === s ? .14 : 0) - s.dip) * (1 - Math.exp(-(c.sink ? 1.5 : 9) * dt)); s.y = s.base - s.dip; }
+  if (G.state === 'play' && fishN < c.fish && (fishWait -= dt) <= 0) { fishWait = rnd(.55, 1.5); leapFish(); }
+  for (const f of school) { if (!f.on) continue; f.t += dt; f.vy -= 17 * dt; f.x += f.vx * dt; f.y += f.vy * dt; if (Math.random() < dt * 16) burst(f.x - f.vx * .12, f.y - .1, 1, SPRAY, .7);
+    if (f.y < f.y0 && f.vy < 0) { f.on = false; splash(f.x, f.y0, 16); continue; }
+    if (G.state === 'play' && Math.abs(f.x - P.x) < 1.05 && Math.abs(f.y - P.y - .8) < 1.25) {
+      f.on = false; caught++; G.score += 100; Sound.orb(caught); burst(f.x, f.y, 20, f.magic ? ['#fff3b0', '#ffcf3a', '#ff9a1e'] : SPRAY, 5);
+      if (f.magic) { P.magic = 1; Sound.charm(); say('Magic fish! Your next leap is huge', 1.8); } if (c.scroll && G.ext < 6) { extend(); if (!f.magic) say(G.ext === 6 ? 'Full river unlocked!' : 'The river grows!', 1.2); } hud();
+    } }
+  if (G.state === 'play' && c.rocks && rockN < c.rocks && (rockWait -= dt) <= 0 && P.x > rockAt) { // kuusi lohkaretta jakautuu koko jäljellä olevalle matkalle
+    rockN++; rockWait = 2.2; rockAt = P.x + (right.goal - P.x) / (c.rocks - rockN + 1.4); const m = new T.Mesh(planeG, (kinds.b || (kinds.b = [1, 2, 3].map(i => River.rock(20, 18, i * 7, false)[0])))[rockN % 3]), sh = new T.Sprite(new T.SpriteMaterial({ map: steamT, color: '#1a1420', transparent: true, depthWrite: false }));
+    m.scale.set(1.9, 1.71, 1); world.add(m, sh); boulders.push({ m, sh, x: clamp(P.x + P.vx * .75 + rnd(-.8, 1.6), G.cam - G.W / 2 + 1, right.x0 - .5), y: G.H / 2 + 4.5, vy: -5, t: 0 }); Sound.whistle();
+  }
+  for (let i = boulders.length; i--;) { const b = boulders[i]; b.t += dt; b.vy = Math.max(-13, b.vy - 9 * dt); b.y += b.vy * dt; if (Math.random() < dt * 22) burst(b.x + rnd(-.5, .5), Math.min(b.y + .8, G.H / 2 - .2), 1, ['#8f7f6c', '#c9b79c', '#5a4a3c'], .8);
+    const s = stones.find(s => b.x > s.x0 - .5 && b.x < s.x1 + .5 && b.y - .7 < s.y && b.y > s.y - 1), hit = G.state === 'play' && Math.abs(b.x - P.x) < 1.15 && Math.abs(b.y - P.y - .85) < 1.45, wet = b.y < pondY() + 1;
+    if (!s && !hit && !wet) continue; if (hit) { P.dizzy = 10; Sound.dizzy(); say('Bonk! Jumps go the wrong way', 1.8); } if (wet) splash(b.x, pondY() + .6, 26); else { burst(b.x, b.y, 24, ['#8f7f6c', '#c9b79c', '#5a4a3c', '#e0d2b8'], 6); Sound.thud(); } world.remove(b.m, b.sh); boulders.splice(i, 1); }
+}
+function drawRiver() {
+  const fr = Math.floor(G.t * 2.4); stones.forEach((s, i) => { s.m.material = s.mats[(fr + i) % 2]; const k = 1 - (1 - s.born) ** 3; s.m.position.set((s.x0 + s.x1) / 2, s.y - s.h / 2 + .06 - (1 - k) * 2.5, -.3 - s.y * .02); s.m.visible = s.born > .02; });
+  for (const f of school) { f.root.visible = f.on; f.glow.visible = f.on && f.magic; if (!f.on) continue;
+    // Nokka seuraa lentorataa, pyrstö lyö kiivaimmin ponnistuksessa ja ruumis kaartuu laella ennen sukellusta.
+    const a = Math.atan2(f.vy, Math.abs(f.vx)), d = Math.sign(f.vx), air = clamp(f.t / .5, 0, 1); f.u.ph.value = f.t * (30 - air * 12); f.u.amp.value = .16 - air * .07; f.u.arch.value = -.13 * Math.sin(clamp(f.t * 17 / (2 * Math.sqrt(2 * 17 * 5)), 0, 1) * Math.PI);
+    f.root.position.set(f.x, f.y, .9); f.root.rotation.set(0, d > 0 ? 0 : Math.PI, 0); f.tilt.rotation.set(f.roll + f.spin * f.t, f.yaw, 0, 'ZYX'); f.tilt.rotation.z = a; f.root.scale.setScalar(f.s);
+    f.glow.position.set(f.x, f.y, .4); f.glow.scale.setScalar(3.6 + Math.sin(G.t * 9) * .4); f.glow.material.opacity = .75; }
+  for (const b of boulders) { b.m.position.set(b.x, b.y, 1.1); b.m.rotation.z = Math.floor(b.t * 7) * Math.PI / 4; const s = stones.find(s => b.x > s.x0 && b.x < s.x1), y = s ? s.y : pondY() + .6, k = clamp(1 - (b.y - y) / G.H, .1, 1); b.sh.position.set(b.x, y, .5); b.sh.scale.set(2.6 * k + .5, .7 * k + .15, 1); b.sh.material.opacity = .75 * k; }
+  charm.visible = !!P.magic && G.state === 'play'; if (charm.visible) { charm.position.set(P.x, P.y + .5, -.05); charm.scale.setScalar(3 + Math.sin(G.t * 8) * .35); }
+}
+/* Höyry: pehmeitä pilviä, jotka nousevat ja haihtuvat */
 const steam = Array.from({ length: 70 }, () => { const m = new T.Sprite(new T.SpriteMaterial({ map: steamT, transparent: true, depthWrite: false })); m.visible = false; world.add(m); return { m, l: 0 }; }); let si = 0;
 function puff(x, y, col, size, life, up) { const p = steam[si = (si + 1) % steam.length]; Object.assign(p, { x, y, l: life, max: life, size, vx: rnd(-.5, .5), up: up * rnd(.7, 1.3), ph: rnd(0, 6.28), a: rnd(.45, .85) }); p.m.material.color.set(col); p.m.material.rotation = p.ph; }
 
@@ -304,7 +367,7 @@ function extend() {
   if (cfg().facade) { // uusi puolikas korttelia ja sinne seuraava piilotettu pallo
     const a = -G.W / 2 + len() * span(), n = wins.length; G.ext++; addWindows(a, a + span() / 2); const o = orbs.find(o => o.win === -1); if (o) hide(o, wins.slice(n)); return;
   }
-  const a = right.goal; G.ext++; right.goal += G.W / 2; addLanes(a, right.goal, 0);
+  const a = right.goal; G.ext++; right.goal += G.W / 2; if (cfg().river) { addStones(a, right.goal, 0); return; } addLanes(a, right.goal, 0);
   orbs.forEach((o, i) => { const x = (SPOTS[i] - .5) * G.W; if (o.on && !o.got && !o.lost && !o.t && x < right.goal - .8 && x > G.cam) hang(o, G.lanes.reduce((p, q) => Math.abs(q.x - x) < Math.abs(p.x - x) ? q : p)); });
 }
 function scroll(dt) {
@@ -335,7 +398,7 @@ const rock = canvasTex(256, 512, (g, w, h) => {
 });
 const STONE = [new T.MeshLambertMaterial({ map: rock }), new T.MeshLambertMaterial({ color: '#6f9a6a' }), new T.MeshLambertMaterial({ color: '#3f6348' })];
 function roof(r) {
-  const [mw, mc, md] = cfg().bg === 'forest' ? STONE : cfg().panes || cfg().bg === 'aurora' ? BRICK : [wallM, capM, capD], g = new T.Group(); r.g = g; r.base = r.x0; world.add(g); deco.push(g);
+  const [mw, mc, md] = cfg().bg === 'forest' || cfg().river ? STONE : cfg().panes || cfg().bg === 'aurora' ? BRICK : [wallM, capM, capD], g = new T.Group(); r.g = g; r.base = r.x0; world.add(g); deco.push(g);
   const w = r.x1 - r.x0, cx = (r.x0 + r.x1) / 2, h = Math.max(16, G.H / 2 + r.y + 3), add = (m, sx, sy, sz, x, y, z) => { const b = new T.Mesh(boxG, m); b.scale.set(sx, sy, sz); b.position.set(x, y, z); g.add(b); };
   add(mw, w - .3, h, 2.6, cx + (r === left ? -.15 : .15), r.y - h / 2 - .3, -.3); add(mc, w, .34, 3.2, cx, r.y - .17, -.2); add(md, w - .14, .2, 2.95, cx, r.y - .44, -.25);
 }
@@ -352,8 +415,9 @@ function spawn() {
   let on = left, x = (Math.max(left.x0, -G.W / 2) + left.x1) / 2;
   if (cfg().facade && cfg().scroll) x = Math.max(wx(HS.start), G.cam - G.W * .3);
   else if (cfg().facade) { x = wx(HS.start); G.cam = -Math.max(0, (img.w - G.W) / 2); }
+  else if (cfg().river && G.cam > 1) { on = stones.reduce((a, b) => { const q = s => Math.abs((s.x0 + s.x1) / 2 - G.cam + G.W * .12); return q(b) < q(a) ? b : a; }); x = (on.x0 + on.x1) / 2; }
   else if (G.cam > 1) { on = cloud; x = G.cam - G.W * .12; Object.assign(cloud, { on: true, x0: x - 1.2, x1: x + 1.2, y: G.H * .12 }); cloud.g.position.set(x, cloud.y, .1); }
-  Object.assign(P, { x, y: on.y, vx: 0, vy: 0, on, face: 1, air: 1, buf: 0, boost: 0, dizzy: 0, from: 0 }); hero.root.scale.setScalar(SIZE * Q.k); hero.root.visible = true;
+  Object.assign(P, { x, y: on.y, vx: 0, vy: 0, on, face: 1, air: 1, buf: 0, boost: 0, dizzy: 0, from: 0, magic: 0, leap: 0 }); hero.root.scale.setScalar(SIZE * Q.k); hero.root.visible = true;
 }
 
 /* Yhden askeleen simulointi */
@@ -385,6 +449,7 @@ function step(dt) {
   dt = real;
   for (const w of wins) if (w.l && w.a < 1 && !w.shut) w.a = Math.min(1, w.a + dt * 2.6);
   if (c.shut && G.state === 'play') shutWindows(dt);
+  if (c.river) riverStep(dt);
   if (G.state === 'fly') flying(dt);
   if (G.state !== 'play') return;
   G.time += dt; scroll(dt);
@@ -393,12 +458,12 @@ function step(dt) {
   P.dizzy = Math.max(0, P.dizzy - dt);
   const flip = P.dizzy > 0 && !P.on ? -1 : 1, ax = (In.r - In.l) * flip, k = P.on ? 14 : 8; // pökertynyt velho hyppää päinvastaiseen suuntaan
   G.wind = (c.wind || 0) * Math.sin(G.t * .6) ** 3; if (P.on && !solid(P.on)) P.on = null;
-  P.vx += (ax * Q.run + G.wind * (P.on ? .12 : 1) - P.vx) * (1 - Math.exp(-k * dt)); if (ax) P.face = ax;
+  P.vx += (ax * Q.run * (P.leap ? 1.75 : 1) + G.wind * (P.on ? .12 : 1) - P.vx) * (1 - Math.exp(-k * dt)); if (ax) P.face = ax;
   P.buf -= dt; P.coy = P.on ? .11 : P.coy - dt;
   if (P.on && P.on.L) { const nx = xOf(P.on); P.x += nx - (P.on.px ?? nx); }
   for (const t of G.tiles) t.px = xOf(t);
   if (P.buf > 0) {
-    if (P.coy > 0) { P.vy = Q.jump; P.on = null; if (P.dizzy > 0) P.vx = -P.vx; P.coy = P.buf = 0; Sound.jump(); burst(P.x, P.y, 6, WET, 2.5); }
+    if (P.coy > 0) { P.vy = Q.jump; P.on = null; if (P.magic) { P.magic = 0; P.leap = P.boost = 1; P.vy = 18.5; if (ax) P.vx = ax * Q.run * 1.75; Sound.spring(); burst(P.x, P.y + .3, 26, ['#fff3b0', '#ffcf3a', '#ff9a1e'], 6); } if (P.dizzy > 0) P.vx = -P.vx; P.coy = P.buf = 0; Sound.jump(); burst(P.x, P.y, 6, WET, 2.5); }
     else if (P.air > 0) { P.vy = Q.jump * .88; P.air = 0; P.buf = 0; if (c.freeze === 'flap') G.freeze = 1.6; hero.flap(); Sound.flap(); burst(P.x, P.y + .6, 10, RAINBOW, 3); }
   }
   if (!In.j && P.vy > 6 * Q.f && !P.boost) P.vy -= 40 * Q.f * dt; // lyhyt painallus = matala hyppy
@@ -414,6 +479,7 @@ function step(dt) {
       if (P.y < r.y - .05 && py < r.y) { P.x = r === left ? r.x1 + .3 : r.x0 - .3; P.vx = 0; }
     }
     if (!P.on) for (const w of wins) if (P.vy <= 0 && py >= w.y - .02 && P.y <= w.y && P.x > w.x0 - .25 * Q.k && P.x < w.x1 + .25 * Q.k) { touch(w, w.y); break; }
+    if (!P.on) for (const s of stones) if (P.vy <= 0 && py >= s.y - .16 && P.y <= s.y && P.x > s.x0 - .28 && P.x < s.x1 + .28) { touch(s, s.y); break; }
     if (!P.on) for (const t of G.tiles) { if (!solid(t)) continue; const y = topOf(t); if (P.vy <= 0 && py >= y - .06 && P.y <= y && Math.abs(P.x - xOf(t)) < t.w / 2 + .3) { touch(t, y); break; } }
   }
   if (c.facade) { const m = img.w / 2 - .5; if (c.scroll) P.x = clamp(P.x, G.cam - G.W / 2 + .5, G.cam + G.W / 2 - .5); else { P.x = clamp(P.x, -m, m); follow(dt, P.x); } if (P.y > H / 2 - 1.4 * Q.k) { P.y = H / 2 - 1.4 * Q.k; P.vy = Math.min(P.vy, 0); } return; }
@@ -421,6 +487,7 @@ function step(dt) {
   for (const o of orbs) if (o.t) seat(o);
   for (const o of orbs) if (o.t && !o.t.pane && Math.abs(P.x - o.x) < .8 && Math.abs(P.y + .85 - o.y) < 1.2) collect(o);
   if (P.on === right && ready() && P.x > right.x0 + .35) win();
+  else if (c.river && P.y < pondY() - .4) { splash(P.x, pondY(), 34); die(); }
   else if (P.y < -H / 2 - 1.6) die();
 }
 function collect(o) {
@@ -429,11 +496,12 @@ function collect(o) {
   else if (found() === total()) { G.score += 300; hud(); say('All crystal balls! +300', 1.7); Sound.ready(); }
 }
 function touch(o, y) {
-  P.y = y; P.on = o; P.air = 1; hero.landed(); burst(P.x, y, 7, WET, 2.4);
+  P.y = y; P.on = o; P.air = 1; P.leap = 0; hero.landed(); burst(P.x, y, 7, WET, 2.4);
   if (cfg().facade && !o.sill) { // katu: seuraus riippuu kerroksesta, josta velho putosi
     const n = P.from; P.from = 0; P.vy = 0; if (n > 2) die('fall'); else if (n > 0) { P.dizzy = 10; Sound.dizzy(); say('Dizzy! Jumps go the wrong way', 2); } return;
   }
   if (o.sill) { P.from = 6 - o.r; P.vy = 0; if (!openWindow(o)) Sound.land(); return; }
+  if (o.stone) { P.vy = 0; o.dip = Math.max(o.dip, .3); Sound.land(); if (!o.used) { o.used = true; G.score += 10; } return; }
   if (!o.L) { P.vy = 0; return; }
   if (cfg().freeze === 'land') G.freeze = .85;
   if (o.pane) { P.vy = 0; if (o.used) Sound.land(); else openPane(o); return; }
@@ -478,8 +546,9 @@ const title = () => `<b>${G.lvl + 1}</b> ${cfg().name}`;
 function hud() {
   $('lvl').innerHTML = title(); zx();
   $('lives').innerHTML = [0, 1, 2].map(i => `<i class="${i < G.lives ? '' : 'off'}"></i>`).join(''); $('lives').setAttribute('aria-label', `${G.lives} lives`);
-  $('orbs').classList.toggle('win', !!cfg().facade || !!cfg().need);
-  if (cfg().facade && cfg().orbs) { $('orbs').innerHTML = orbs.map((o, i) => `<i class="${i < found() ? 'got' : ''}"></i>`).join('') + `<em><u>${bestRow()}</u>/${ROW} <s>row</s></em>`; $('orbs').setAttribute('aria-label', `${found()} of 6 crystal balls, best row ${bestRow()} of ${ROW}`); }
+  $('orbs').classList.toggle('win', !!cfg().facade || !!cfg().need || !!cfg().river);
+  if (cfg().river) { $('orbs').innerHTML = `<span><u>${caught}</u> <s>fish</s></span>`; $('orbs').setAttribute('aria-label', `${caught} fish caught`); }
+  else if (cfg().facade && cfg().orbs) { $('orbs').innerHTML = orbs.map((o, i) => `<i class="${i < found() ? 'got' : ''}"></i>`).join('') + `<em><u>${bestRow()}</u>/${ROW} <s>row</s></em>`; $('orbs').setAttribute('aria-label', `${found()} of 6 crystal balls, best row ${bestRow()} of ${ROW}`); }
   else if (cfg().facade) { $('orbs').innerHTML = `<span><u>${opened.length}</u>/${need()} <s>windows</s></span><span><u>${bestRow()}</u>/11 <s>row</s></span>`; $('orbs').setAttribute('aria-label', `${opened.length} of ${need()} windows open, best row ${bestRow()} of 11`); }
   else { $('orbs').innerHTML = orbs.slice(0, total()).map((o, i) => `<i class="${i < found() ? 'got' : ''}"></i>`).join('') + (cfg().panes && cfg().need ? `<em><u>${panesOpen}</u>/${need()} <s>windows</s></em>` : ''); $('orbs').setAttribute('aria-label', `${found()} of ${total()} crystal balls`); }
   $('touch').classList.toggle('on', G.state === 'play' || G.state === 'dead' || G.state === 'win');
@@ -538,7 +607,7 @@ function draw(dt) {
   if (c.lo) { lerpC(U.lo, c.lo, k); lerpC(U.hi, c.hi, k); lerpC(U.win, c.win, k); } U.night.value += (c.night - U.night.value) * k;
   U.t.value += dt * (calm ? .35 : 1);
   U.flash.value *= Math.exp(-7 * dt); if (c.storm && G.state === 'play' && (bolt -= dt) < 0) { bolt = rnd(5, 11); U.flash.value = calm ? .12 : .5; Sound.thunder(); }
-  const cx = calm ? 0 : (P.x - G.cam) / G.W; U.shift.value += (cx - U.shift.value) * (1 - Math.exp(-2 * dt)); cam.position.x = G.cam + U.shift.value * .9; U.scroll.value = G.cam / G.W * .36; cam.position.y = .7; if (cfg().facade) { cam.position.set(G.cam, 0, cam.position.z); cam.rotation.set(0, 0, 0); U.fit.value.set(G.W / view.w, G.H / view.h, (G.cam - view.x) / view.w, view.y / view.h); } else { cam.lookAt(G.cam + U.shift.value * .25, 0, 0); U.fit.value.set(G.W / view.w, G.H / view.h, G.cam * .3 / view.w, 0); }
+  const cx = calm ? 0 : (P.x - G.cam) / G.W; U.shift.value += (cx - U.shift.value) * (1 - Math.exp(-2 * dt)); cam.position.x = G.cam + U.shift.value * .9; U.scroll.value = G.cam / G.W * .36; cam.position.y = .7; if (cfg().facade || cfg().river) { cam.position.set(G.cam, 0, cam.position.z); cam.rotation.set(0, 0, 0); U.fit.value.set(G.W / view.w, G.H / view.h, (G.cam - view.x) / view.w, view.y / view.h); } else { cam.lookAt(G.cam + U.shift.value * .25, 0, 0); U.fit.value.set(G.W / view.w, G.H / view.h, G.cam * .3 / view.w, 0); }
   const lit = Math.min(1, (c.light ?? 1) + U.flash.value * 2); hemi.intensity = (.62 - .12 * U.night.value) * lit; sun.intensity = (.5 - .08 * U.night.value) * lit;
   lamp.intensity = c.light < .3 ? 1.5 : 0; lamp.position.set(P.x + P.face * .5, P.y + 1.4, 2.6);
   for (const k of ['ghost0', 'ghost1']) { const q = ghostT(k), a = q > 2.5 ? .1 : q > 1.8 ? .45 + .4 * Math.abs(Math.cos((q - 1.8) * 9)) : Math.min(.92, .2 + q * 4); for (const m of MATS[k]) m.opacity = a; }
@@ -547,7 +616,7 @@ function draw(dt) {
   for (const t of G.tiles) if (!t.pane) { const x = xOf(t), y = topOf(t), sh = t.broke > 0 && t.broke < 9 ? rnd(-.05, .05) : 0; t.mesh.position.set(x + sh, y - t.h / 2, -.1); t.trail.position.set(x, t.L.up ? y - t.h + .1 : y - .1, -.8); t.trail.rotation.x = t.L.up ? Math.PI : 0; if (t.kind === 'ghost0' || t.kind === 'ghost1') t.trail.visible = false; if (t.born < 1) t.mesh.scale.set(t.w * t.born + .01, t.h * t.born + .01, t.w * .8); else if (t.mesh.scale.x !== t.w) t.mesh.scale.set(t.w, t.h, t.w * .8); }
   orbs.forEach((o, i) => { if (o.show > 0) { o.show -= dt; o.y += dt * 1.1 * Q.f; } o.m.visible = !!o.t && !o.t.pane || o.show > 0; o.m.scale.setScalar(o.show > 0 ? Q.f * .9 * Math.min(1, o.show * 3) : 1); if (o.t) seat(o); o.m.position.set(o.x, o.y, o.show > 0 ? .9 : .15); o.ball.rotation.y = G.t * .7 + i; });
   for (const w of wins) if (w.l) { const e = 1 - Math.pow(1 - w.a, 3); w.l.rotation.y = -e * 2; w.rr.rotation.y = e * 2; }
-  drawHints();
+  drawHints(); if (c.river) drawRiver();
   cloud.g.visible = cloud.on;
   const M = G.H * .62, DW = G.W + 4; let moving = G.state !== 'pause';
   drips.forEach((d, i) => {
@@ -595,6 +664,6 @@ $('txt').dataset.how = $('txt').textContent; intro();
 window.claude?.hot?.snapshot?.(() => ({ lvl: G.lvl, score: G.score, lives: G.lives, on: G.state !== 'menu' }));
 const wake = d => { if (d && d.on && d.lives > 0) { Title.hide(); G.lvl = d.lvl; G.score = d.score; G.lives = d.lives; build(); spawn(); G.state = 'pause'; card('Paused', 'The game was updated. Carry on from the same level.', 'Continue', true); } };
 window.claude?.hot?.ready ? window.claude.hot.ready(wake) : wake(window.claude?.hot?.data);
-window.wizardGame = { phx: phoenix.root, G, P, In, tick, draw, jump, cam, xOf, topOf, press, LEVELS, orbs, wins, Q, wx, wy, get opened() { return opened; }, get magic() { return magic; }, set magic(v) { magic = v; }, get right() { return right; }, begin, get panesOpen() { return panesOpen; }, get picker() { return picker; }, solid, intro };
+window.wizardGame = { phx: phoenix.root, G, P, In, tick, draw, jump, cam, xOf, topOf, press, LEVELS, orbs, wins, Q, wx, wy, get opened() { return opened; }, get magic() { return magic; }, set magic(v) { magic = v; }, get right() { return right; }, begin, get panesOpen() { return panesOpen; }, stones, school, boulders, get caught() { return caught; }, get rockN() { return rockN; }, get fishN() { return fishN; }, leapFish, get picker() { return picker; }, solid, intro };
 requestAnimationFrame(loop);
 }

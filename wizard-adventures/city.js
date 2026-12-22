@@ -10,7 +10,7 @@ const City = (() => {
 
   const frag = `
   precision highp float;
-  uniform sampler2D city,sky,mask;uniform vec2 res;uniform float t,night,flash,shift,scroll,chroma,hz,facade,skx,wetK,veil,aurora;uniform vec4 fit;uniform vec3 pal[6],dim;uniform vec3 lo,hi,win;
+  uniform sampler2D city,sky,mask;uniform vec2 res;uniform float t,night,flash,shift,scroll,chroma,hz,facade,skx,wetK,veil,aurora,river;uniform vec4 fit;uniform vec3 pal[6],dim;uniform vec3 lo,hi,win;
   varying vec2 v;${GLSL}
   float sq(vec2 d){d=abs(d);return max(d.x,d.y);} // pisarat ovat neliöitä
   // Valuvat pisarat: jokaisessa sarakkeessa yksi pisara, joka takertelee ja jättää vanan.
@@ -30,8 +30,7 @@ const City = (() => {
     float life=smoothstep(0.,.25,fract(t*.045+h*5.))*step(.45,a),r=(.05+.11*h)*life+.0001;
     float m=smoothstep(r,r*.8,sq(d));return vec3(-d*m*.55*(12./n),m);}
   // Vaaleansininen taivas, jonka sävyt elävät pehmeinä revontuliverhoina.
-  vec3 glow(float asp){
-    float x=(v.x-.5)*asp+scroll*2.2,y=v.y;
+  vec3 glow(float x,float y){
     vec3 c=mix(pal[0],pal[1],smoothstep(-.05,1.05,y+.07*sin(x*.8+t*.09)));
     for(int i=0;i<4;i++){float k=float(i);
       float w=vn(vec2(x*.75+k*7.3-t*.035,t*.07+k*3.)),yc=.02+k*.21+.13*sin(x*(.7+k*.17)+t*(.10+k*.025)+k*2.1)+.24*(w-.5)+.045*sin(x*(3.1+k*.6)+t*.21+k*4.)+.02*sin(x*7.3-t*.17+k),d=y-yc;
@@ -42,7 +41,15 @@ const City = (() => {
       c=mix(c,q,min(1.,band*ray*pulse*1.15));}
     return c+(h2(gl_FragCoord.xy)-.5)/160.;}
   void main(){
-    float asp=res.x/res.y;if(aurora>.5){gl_FragColor=vec4(glow(asp)+flash*.25,1.);return;}vec2 uv=vec2((v.x-.5)*asp,v.y);
+    float asp=res.x/res.y;if(aurora>.5){gl_FragColor=vec4(glow((v.x-.5)*asp+scroll*2.2,v.y)+flash*.25,1.);return;}
+    if(river>.5){ // ranta ja metsä sellaisinaan; joen kohdalla kuvasta jää 20 % ja alla virtaa elävä vesi
+      vec2 c=vec2((v.x-.5)*fit.x+.5+fit.z,.5-((v.y-.5)*fit.y-fit.w));vec2 p=vec2(c.x,1.-c.y);
+      vec3 g=texture2D(city,p).rgb;float m=texture2D(mask,p).r,d=clamp(river<1.5?(.84-c.y)/.42:(1.-c.y)/(1.-hz),0.,1.),k=mix(3.4,1.5,1.-d);
+      vec3 w=glow(c.x*k*2.-t*.05,.12+.8*d);
+      if(river<1.5)w=pow(w,vec3(1.8))*1.3;
+      vec2 q=vec2(c.x*150.-t*(1.5+3.*(1.-d)),pow(d,.7)*70.),i=floor(q);float s=h2(vec2(floor(i.x/4.),i.y));
+      w+=(river-1.)*step(.955,s)*(.5+.5*sin(t*2.2+s*900.))*.4;
+      gl_FragColor=vec4(mix(g,mix(w,g,.2),m)*dim+flash*.25,1.);return;}vec2 uv=vec2((v.x-.5)*asp,v.y);
     vec3 a,b,e=beads(uv+5.,15.),k=beads(uv+1.7,34.);
     a=run(vec2(uv.x+7.,uv.y),9.,.022,.026);b=run(vec2(uv.x+3.3,uv.y),17.,.012,.034);
     vec2 o=a.xy+b.xy+e.xy+k.xy;float wet=clamp(a.z+b.z+e.z+k.z,0.,1.);o*=wetK;wet*=wetK;
@@ -77,11 +84,13 @@ const City = (() => {
     const tex = (src, mip) => { const x = new THREE.Texture(), i = new Image(); x.wrapS = THREE.MirroredRepeatWrapping; x.generateMipmaps = !!mip; x.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; i.onload = () => { x.image = i; x.needsUpdate = true; }; i.src = src; return x; };
     const SETS = { city: PHOTO, forest: FOREST, house: HOUSE, row: ROWHOUSE }, HZ = { city: 180 / 941, forest: 190 / 756, house: 680 / 1125, row: 62.5 / 756 };
     for (const k in SETS) { const p = SETS[k]; SETS[k] = { city: tex(p.city, 1), sky: tex(p.sky), mask: tex(p.mask) }; }
-    const u = { city: { value: null }, sky: { value: null }, mask: { value: null }, scroll: { value: 0 }, chroma: { value: 0 }, hz: { value: 0 }, facade: { value: 0 }, skx: { value: .92 }, wetK: { value: 1 }, veil: { value: 1 }, aurora: { value: 0 }, dim: { value: new THREE.Color(1, 1, 1) }, pal: { value: Array.from({ length: 6 }, () => new THREE.Color()) }, fit: { value: new THREE.Vector4(1, 1, 0, 0) }, res: { value: new THREE.Vector2(1, 1) }, t: { value: 0 }, night: { value: 0 }, flash: { value: 0 }, shift: { value: 0 }, lo: { value: new THREE.Color() }, hi: { value: new THREE.Color() }, win: { value: new THREE.Color() } };
+    const u = { city: { value: null }, sky: { value: null }, mask: { value: null }, scroll: { value: 0 }, chroma: { value: 0 }, hz: { value: 0 }, facade: { value: 0 }, skx: { value: .92 }, wetK: { value: 1 }, veil: { value: 1 }, aurora: { value: 0 }, river: { value: 0 }, dim: { value: new THREE.Color(1, 1, 1) }, pal: { value: Array.from({ length: 6 }, () => new THREE.Color()) }, fit: { value: new THREE.Vector4(1, 1, 0, 0) }, res: { value: new THREE.Vector2(1, 1) }, t: { value: 0 }, night: { value: 0 }, flash: { value: 0 }, shift: { value: 0 }, lo: { value: new THREE.Color() }, hi: { value: new THREE.Color() }, win: { value: new THREE.Color() } };
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}', fragmentShader: frag }));
     m.frustumCulled = false; m.renderOrder = -10;
-    const use = k => { u.aurora.value = +(k === 'aurora'); if (k === 'aurora') return; for (const n in SETS[k]) u[n].value = SETS[k][n]; u.hz.value = HZ[k]; u.chroma.value = +(k !== 'city'); const h = k === 'house', row = k === 'row'; u.facade.value = +(h || row); u.wetK.value = +!h; u.veil.value = +!row; u.skx.value = h ? 2000 / HOUSE.skyWidth : row ? 1 : .92; };
+    const use = k => { u.aurora.value = +(k === 'aurora'); u.river.value = k === 'river' ? 1 : k === 'pixel' ? 2 : 0; if (k === 'aurora') return;
+      if (k === 'river') { const s = SETS.river || (SETS.river = { city: tex(RAPIDS.city, 1), mask: tex(RAPIDS.mask) }); for (const n in s) s[n].wrapS = THREE.MirroredRepeatWrapping; u.city.value = s.city; u.mask.value = s.mask; return; }
+      if (k === 'pixel') { const s = SETS.pixel || (SETS.pixel = River.scene()); u.city.value = s.city; u.mask.value = s.mask; u.hz.value = River.TOP; return; } for (const n in SETS[k]) u[n].value = SETS[k][n]; u.hz.value = HZ[k]; u.chroma.value = +(k !== 'city'); const h = k === 'house', row = k === 'row'; u.facade.value = +(h || row); u.wetK.value = +!h; u.veil.value = +!row; u.skx.value = h ? 2000 / HOUSE.skyWidth : row ? 1 : .92; };
     use('city'); return { mesh: m, u, use, sets: SETS };
   }
   return { backdrop };
