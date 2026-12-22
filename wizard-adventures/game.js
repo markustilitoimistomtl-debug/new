@@ -39,7 +39,7 @@ const LEVELS = [
 ];
 let beyond = {}; // tason 24 jälkeen tasot 7–24 kiertävät yhä nopeampina
 /* Luvut ja hohdot: jokaisen tason kristallipalloilla on oma värinsä [sisä, ulko]. Tasolta pääsee eteenpäin vasta yhden pallon jälkeen ja luvusta seuraavaan, kun kaikki luvun hohdot on kerätty. */
-const CHAPTERS = [{ a: 0, b: 9, name: 'Jumping adventure' }, { a: 9, b: 24, name: '' }], V = '#9b4dff', Y = '#ffd91f', GR = '#2fe05a', TQ = '#19e3e0', PI = '#ff4fb4', RE = '#ff3328', OR = '#ff8f1a', BL = '#2b49ff', WH = '#ffffff';
+const CHAPTERS = [{ a: 0, b: 9, name: 'Jumping adventure' }, { a: 9, b: 24, name: 'Spellbound skies' }], V = '#9b4dff', Y = '#ffd91f', GR = '#2fe05a', TQ = '#19e3e0', PI = '#ff4fb4', RE = '#ff3328', OR = '#ff8f1a', BL = '#2b49ff', WH = '#ffffff';
 const GLOW = [[V], [Y], [GR], [TQ], [PI], [RE], [OR], [BL], [WH], [Y, RE], [PI, V], [TQ, BL], [WH, GR], [WH, RE], [GR, Y], [Y, BL], [RE, PI], [TQ, GR], [OR, V], [WH, BL], [PI, TQ], [RE, V], [Y, PI], [WH, V]].map(([a, b]) => [a, b || a]);
 const glow = i => GLOW[i % GLOW.length], chapter = i => CHAPTERS.find(c => i >= c.a && i < c.b), owned = new Set();
 const missing = i => { const c = chapter(i); return c ? Array.from({ length: c.b - c.a }, (_, k) => c.a + k).filter(k => !owned.has(k)) : []; };
@@ -683,7 +683,7 @@ function advance() { // seuraava keräämätön taso; luvun lopusta palataan puu
   if (miss.length) { const was = G.lvl; G.lvl = miss.find(i => i > was) ?? miss[0]; begin(); if (G.lvl < was) hint = 'This glow is still missing from your collection.'; return; }
   G.lvl = c.b; hideGems(false); const n = CHAPTERS.indexOf(c) + 1;
   if (c.b === LEVELS.length) { G.state = 'done'; card('The rain has stopped', `The wizard gathered every glow in ${LEVELS.length} levels with ${G.score} points. Your best is ${best}. You can keep going, faster and faster.`, 'Keep going', true); }
-  else { G.state = 'chapter'; card(`Chapter ${n} complete`, `${c.name}: all ${c.b - c.a} glows are yours, with ${G.score} points. New glows are waiting in chapter ${n + 1}.`, `Start chapter ${n + 1}`, true); }
+  else { G.state = 'chapter'; card(`Chapter ${n} complete`, `${c.name}: all ${c.b - c.a} glows are yours, with ${G.score} points. New glows are waiting in chapter ${n + 1}, ${CHAPTERS[n].name}.`, `Start chapter ${n + 1}`, true); }
 }
 function win(how) {
   if (how === 'phoenix') G.gift = true; // feeniks tuo pallon mukanaan
