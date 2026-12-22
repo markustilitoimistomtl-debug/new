@@ -46,13 +46,16 @@ const City = (() => {
   vec3 rings(vec2 c){
     vec3 o=vec3(0.);
     for(int i=0;i<8;i++){float a=t-rip[i].z;if(rip[i].w<=0.||a<0.||a>6.5)continue;
-      vec2 d=(c-rip[i].xy)*vec2(1.7778,2.3);float r=length(d),R=.015+.105*a,wd=.046+.013*a,x=(r-R)/wd; // vesi nähdään vinosti, joten rengas on litteä
-      float h=cos(x*2.1)*exp(-x*x*.6)*smoothstep(0.,.35,a)*pow(1.-a/6.5,1.5)*rip[i].w;
+      // Vesi nähdään vinosti, joten rengas on litteä. Virta vie sitä vasemmalle, venyttää sen pitkittäiseksi ja repii vähitellen vaakasuoriksi hunnuiksi.
+      float k=a/6.5;vec2 d=(c-rip[i].xy+vec2(.020*a,0.))*vec2(1.7778/(1.+.8*k),2.5+.4*k);
+      d+=k*vec2(.10,.065)*(vec2(vn(c*vec2(5.,13.)+vec2(t*.10,3.)),vn(c*vec2(4.,9.)+vec2(t*.08,17.)))-.5);
+      float r=length(d),R=.015+.088*a,wd=.052+.017*a,x=(r-R)/wd,vl=mix(1.,smoothstep(.15,.85,vn(vec2(c.x*3.5+t*.09,c.y*24.))*.6+vn(vec2(c.x*8.+t*.13,c.y*41.))*.4)*1.5,.75*smoothstep(.2,.85,k));
+      float h=cos(x*1.9)*exp(-x*x*.65)*smoothstep(0.,.7,a)*pow(1.-k,1.2)*vl*rip[i].w;
       o+=vec3(d/max(r,.001)*h,h);}
     return o;}
   vec3 water(vec2 p){
     vec2 q=p+.55*vec2(sn(p*.8+vec2(t*.021,3.)),sn(p*.8+vec2(7.,-t*.018)));
-    float a=sn(q*vec2(1.1,1.3)+vec2(-t*.030,0.)),b=sn(q*vec2(.9,1.2)+vec2(t*.024,11.)),c=sn(q*vec2(1.3,1.6)+vec2(-t*.018,23.));
+    float a=sn(q*vec2(1.1,1.3)+vec2(t*.030,0.)),b=sn(q*vec2(.9,1.2)+vec2(t*.024,11.)),c=sn(q*vec2(1.3,1.6)+vec2(t*.018,23.));
     vec3 w=mix(pal[2],pal[1],smoothstep(.22,.74,a));w=mix(w,pal[4],.6*smoothstep(.3,.78,b));w=mix(w,pal[3],.42*smoothstep(.4,.85,c));
     return w*.92+(h2(gl_FragCoord.xy)-.5)/128.;}
   void main(){
@@ -61,7 +64,7 @@ const City = (() => {
       vec2 c=vec2((v.x-.5)*fit.x+.5+fit.z,.5-((v.y-.5)*fit.y-fit.w));vec2 p=vec2(c.x,1.-c.y);
       vec3 g=texture2D(city,p).rgb;vec3 mk=texture2D(mask,p).rgb;float m=mk.r,d=clamp((1.-c.y)/(1.-hz),0.,1.);
       vec3 rg=m>.01?rings(c):vec3(0.);vec3 w=water(vec2(c.x*3.2,c.y*3.6)+rg.xy*.34);w=mix(w,pal[3],clamp(rg.z,0.,1.)*.34)*(1.+.15*rg.z);
-      float ry=floor(pow(d,.7)*70.);vec2 i=vec2(floor(c.x*150.-t*(1.5+3.*h1(ry+2.))),ry); // jokaisella rivillä vakionopeus, etteivät aallot veny vinoiksi ajan myötä
+      float ry=floor(pow(d,.7)*70.);vec2 i=vec2(floor(c.x*150.+t*(1.5+3.*h1(ry+2.))),ry); // jokaisella rivillä vakionopeus, etteivät aallot veny vinoiksi ajan myötä
      float s=h2(vec2(floor(i.x/4.),i.y));
       w+=(river-1.)*step(.955,s)*(.5+.5*sin(t*2.2+s*900.))*.2;
       vec3 r3=mix(g,mix(w,g,.2),m);

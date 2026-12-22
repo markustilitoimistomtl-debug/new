@@ -720,16 +720,16 @@ const ZX = { 0: '003C464A52623C00', 1: '0018280808083E00', 2: '003C42023C407E00'
   S: '003C403C02423C00', C: '003C424040423C00', O: '003C424242423C00', R: '007C42427C444200', E: '007E407C40407E00', H: '0042427E42424200', I: '003E080808083E00', T: '00FE101010101000', M: '0042665A42424200', ':': '0000001000001000' };
 let shown = 0, secs = 0;
 function zx() {
-  const c = $('score'), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 108, 32);
+  const c = $('score'); let g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 108, 32);
   const put = (s, x, y, ink) => { g.fillStyle = ink; [...s].forEach((ch, i) => { const b = ZX[ch]; if (b) for (let r = 0; r < 8; r++) { const v = parseInt(b.substr(r * 2, 2), 16); for (let k = 0; k < 8; k++) if (v >> 7 - k & 1) g.fillRect(x + i * 8 + k, y + r, 1, 1); } }); };
   const n = v => String(Math.min(999999, v | 0)).padStart(6, '0');
   put('SCORE', 6, 2, '#00ffff'); put(n(shown), 54, 2, shown < G.score ? '#ffff00' : '#ffffff'); put('HI', 30, 12, '#ff00ff'); put(n(Math.max(best, shown)), 54, 12, '#00ff00');
-  const t = Math.max(0, Math.ceil(limit() - G.time)), low = t <= 20; put('TIME', 14, 22, '#ffff00'); put(`${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`, 54, 22, low ? (t % 2 ? '#ff0000' : '#ffffff') : '#ffffff'); secs = t;
+  const t = Math.max(0, Math.ceil(limit() - G.time)), low = t <= 20; const e = $('clock'); g = e.getContext('2d'); g.clearRect(0, 0, 32, 8); put(`${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`, 0, 0, low ? t % 2 ? '#ff3b30' : '#ffffff' : '#ffff00'); secs = t; // aika on omassa ruudussaan vasemmalla
   c.setAttribute('aria-label', `Score ${G.score}, best ${Math.max(best, G.score)}`);
 }
 const title = () => `<b>${G.lvl + 1}</b> ${cfg().name}`;
 function hud() {
-  $('lvl').innerHTML = title(); zx();
+  zx();
   $('lives').innerHTML = [0, 1, 2].map(i => `<i class="${i < G.lives ? '' : 'off'}"></i>`).join(''); $('lives').setAttribute('aria-label', `${G.lives} lives`);
   $('orbs').classList.toggle('win', !!cfg().facade || !!cfg().need || !!cfg().river);
   const dots = found() ? `<i class="got"></i>${found() > 1 ? `<u>${found()}</u>` : ''}` : '<i></i>'; // kuinka monta tämän tason palloa on löytynyt
