@@ -18,7 +18,7 @@ const Title = (() => {
     S: (a, b, u) => [[[.18, 0], [1, 0], [1, .33 - u], [.5, .33 - u], [.5, .33 + u], [1, .33 + u], [1, .9], [.82, 1], [0, 1], [0, .67 + u], [.5, .67 + u], [.5, .67 - u], [0, .67 - u], [0, .1]]]
   };
   const root = document.getElementById('title'), svg = root.querySelector('svg'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let anim, done;
+  let anim, done, ask; const help = document.getElementById('help');
   function draw() {
     if (root.hidden) return;
     const vw = innerWidth, h = svg.parentNode.clientHeight, pitch = vw / SHOWN, r = pitch * .055, slit = pitch * .06, deep = pitch * .075, gap = pitch * .03;
@@ -43,11 +43,12 @@ const Title = (() => {
   }
   function hide() { if (root.hidden) return false; root.hidden = true; anim?.cancel(); return true; }
   const go = () => { if (hide()) done(); };
-  root.addEventListener('click', go);
+  root.addEventListener('click', go); help.addEventListener('click', e => { e.stopPropagation(); if (hide()) ask(); });
   addEventListener('keydown', e => {
     if (root.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(Shift|Control|Alt|Meta|Tab|CapsLock|F\d+)/.test(e.key)) return;
-    e.preventDefault(); e.stopImmediatePropagation(); go();
+    if (e.target === help && (e.key === 'Enter' || e.key === ' ')) return;
+    e.preventDefault(); e.stopImmediatePropagation(); if (e.key === '?') help.click(); else go();
   }, true);
   addEventListener('resize', draw);
-  return { show(cb) { done = cb; root.hidden = false; draw(); root.querySelector('button').focus({ preventScroll: true }); }, hide };
+  return { show(play, how) { done = play; ask = how; root.hidden = false; draw(); root.querySelector('button:last-child').focus({ preventScroll: true }); }, hide };
 })();

@@ -51,11 +51,13 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #title{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;cursor:pointer;background:rgba(16,12,34,.45);
  padding:calc(2.5vh + env(safe-area-inset-top,0px)) 0 calc(1.5vh + env(safe-area-inset-bottom,0px))}
 #title>div{flex:1;min-height:0;display:flex}
+#help{position:absolute;z-index:1;top:calc(14px + env(safe-area-inset-top,0px));right:calc(14px + env(safe-area-inset-right,0px));width:52px;height:52px;border-radius:50%;border:3px solid #fff;background:rgba(20,26,36,.88);color:#fff;font:700 28px/1 "Pixelify Sans",Figtree,sans-serif;padding:0}
+#help:hover{background:var(--coat);color:#1c1605}
 #title svg{display:block;flex:none;will-change:transform}
-#title button{align-self:center;background:none;min-height:56px;padding:0 24px;font:700 clamp(28px,5vh,46px)/1 "Pixelify Sans",Figtree,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#fff;text-shadow:3px 3px 0 #2a1150;animation:blink 1.2s steps(1) infinite}
-#title button:focus-visible{outline:none}
+#title button:last-child{align-self:center;background:none;min-height:56px;padding:0 24px;font:700 clamp(28px,5vh,46px)/1 "Pixelify Sans",Figtree,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#fff;text-shadow:3px 3px 0 #2a1150;animation:blink 1.2s steps(1) infinite}
+#title button:last-child:focus-visible{outline:none}
 @keyframes blink{65%{color:transparent;text-shadow:none}}
-@media(prefers-reduced-motion:reduce){#title button{animation:none}}
+@media(prefers-reduced-motion:reduce){#title button:last-child{animation:none}}
 #say{position:fixed;left:0;right:0;top:22%;text-align:center;font:700 clamp(30px,6vw,52px)/1.05 "Pixelify Sans",Figtree,sans-serif;pointer-events:none;opacity:0;transition:opacity .35s}
 #say span{background:var(--dark);padding:.18em .5em;display:inline-block}
 #say.on{opacity:1}
@@ -89,12 +91,13 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <div id="jump"><svg viewBox="0 0 20 20"><path d="M10 3l7 9h-4v5H7v-5H3z"/></svg></div>
 </div>
 <div id="title" hidden>
+  <button id="help" aria-label="How to play">?</button>
   <div><svg role="img" aria-label="Wizard Adventures"></svg></div>
   <button>Press start</button>
 </div>
 <div id="panel" hidden><div id="card">
   <h1 id="ttl">Wizard Adventures</h1>
-  <p id="txt">Rain runs down the window and carries the tiles with it. Hop across them, grab crystal balls for extra points, and reach the far right to vanish into the air as steam.</p>
+  <p id="txt">Hop across the falling tiles and windows and reach the far right before the time runs out. Crystal balls give extra points, and some levels have their own rules, shown when they start.</p>
   <p id="keys"></p>
   <button id="go">Play</button><button id="alt" hidden>Start over</button>
 </div></div>

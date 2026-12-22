@@ -10,7 +10,7 @@ const City = (() => {
 
   const frag = `
   precision highp float;
-  uniform sampler2D city,sky,mask;uniform vec2 res;uniform float t,night,flash,shift,scroll,chroma,hz,facade,skx,wetK,veil,aurora;uniform vec4 fit;uniform vec3 lo,hi,win;
+  uniform sampler2D city,sky,mask;uniform vec2 res;uniform float t,night,flash,shift,scroll,chroma,hz,facade,skx,wetK,veil,aurora;uniform vec4 fit;uniform vec3 pal[6],dim;uniform vec3 lo,hi,win;
   varying vec2 v;${GLSL}
   float sq(vec2 d){d=abs(d);return max(d.x,d.y);} // pisarat ovat neliöitä
   // Valuvat pisarat: jokaisessa sarakkeessa yksi pisara, joka takertelee ja jättää vanan.
@@ -32,13 +32,13 @@ const City = (() => {
   // Vaaleansininen taivas, jonka sävyt elävät pehmeinä revontuliverhoina.
   vec3 glow(float asp){
     float x=(v.x-.5)*asp+scroll*2.2,y=v.y;
-    vec3 c=mix(vec3(.86,.95,1.),vec3(.40,.68,.95),smoothstep(-.05,1.05,y+.07*sin(x*.8+t*.09)));
+    vec3 c=mix(pal[0],pal[1],smoothstep(-.05,1.05,y+.07*sin(x*.8+t*.09)));
     for(int i=0;i<4;i++){float k=float(i);
       float w=vn(vec2(x*.75+k*7.3-t*.035,t*.07+k*3.)),yc=.02+k*.21+.13*sin(x*(.7+k*.17)+t*(.10+k*.025)+k*2.1)+.24*(w-.5)+.045*sin(x*(3.1+k*.6)+t*.21+k*4.)+.02*sin(x*7.3-t*.17+k),d=y-yc;
       float band=smoothstep(-.06,.04,d)*exp(-max(d,0.)*(2.9+k*.4));
       float fx=x+d*.12*sin(t*.07+k),ray=.12+1.25*smoothstep(.12,.9,vn(vec2(fx*5.5+k*9.+w*2.,t*.16+k)))*(.45+.95*vn(vec2(fx*19.+w*4.,t*.12+k*5.)));
       float pulse=.7+.3*sin(t*.23+k*1.9+x*.4);
-      vec3 q=i==0?vec3(.35,.60,.98):i==1?vec3(.74,.97,1.):i==2?vec3(.26,.48,.92):vec3(.62,.86,1.);
+      vec3 q=i==0?pal[2]:i==1?pal[3]:i==2?pal[4]:pal[5];
       c=mix(c,q,min(1.,band*ray*pulse*1.15));}
     return c+(h2(gl_FragCoord.xy)-.5)/160.;}
   void main(){
@@ -68,7 +68,7 @@ const City = (() => {
     float lit=smoothstep(.52,.9,g)*(1.-m)*(1.-chroma);
     col+=lit*win*(.22+night*.5);
     col+=wet*.055+smoothstep(.0,.02,o.y)*wet*.22*(1.-night*.6);
-    col+=flash*vec3(.5,.55,.7);
+    col*=dim;col+=flash*vec3(.5,.55,.7);
     col*=1.-.32*pow(length((v-.5)*vec2(1.05,1.)),2.4)*2.;
     gl_FragColor=vec4(col,1.);}
   `;
@@ -77,7 +77,7 @@ const City = (() => {
     const tex = (src, mip) => { const x = new THREE.Texture(), i = new Image(); x.wrapS = THREE.MirroredRepeatWrapping; x.generateMipmaps = !!mip; x.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; i.onload = () => { x.image = i; x.needsUpdate = true; }; i.src = src; return x; };
     const SETS = { city: PHOTO, forest: FOREST, house: HOUSE, row: ROWHOUSE }, HZ = { city: 180 / 941, forest: 190 / 756, house: 680 / 1125, row: 62.5 / 756 };
     for (const k in SETS) { const p = SETS[k]; SETS[k] = { city: tex(p.city, 1), sky: tex(p.sky), mask: tex(p.mask) }; }
-    const u = { city: { value: null }, sky: { value: null }, mask: { value: null }, scroll: { value: 0 }, chroma: { value: 0 }, hz: { value: 0 }, facade: { value: 0 }, skx: { value: .92 }, wetK: { value: 1 }, veil: { value: 1 }, aurora: { value: 0 }, fit: { value: new THREE.Vector4(1, 1, 0, 0) }, res: { value: new THREE.Vector2(1, 1) }, t: { value: 0 }, night: { value: 0 }, flash: { value: 0 }, shift: { value: 0 }, lo: { value: new THREE.Color() }, hi: { value: new THREE.Color() }, win: { value: new THREE.Color() } };
+    const u = { city: { value: null }, sky: { value: null }, mask: { value: null }, scroll: { value: 0 }, chroma: { value: 0 }, hz: { value: 0 }, facade: { value: 0 }, skx: { value: .92 }, wetK: { value: 1 }, veil: { value: 1 }, aurora: { value: 0 }, dim: { value: new THREE.Color(1, 1, 1) }, pal: { value: Array.from({ length: 6 }, () => new THREE.Color()) }, fit: { value: new THREE.Vector4(1, 1, 0, 0) }, res: { value: new THREE.Vector2(1, 1) }, t: { value: 0 }, night: { value: 0 }, flash: { value: 0 }, shift: { value: 0 }, lo: { value: new THREE.Color() }, hi: { value: new THREE.Color() }, win: { value: new THREE.Color() } };
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}', fragmentShader: frag }));
     m.frustumCulled = false; m.renderOrder = -10;
