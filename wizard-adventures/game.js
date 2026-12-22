@@ -3,10 +3,10 @@ const $ = id => document.getElementById(id), T = THREE, rnd = (a, b) => a + Math
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* Tasot. v = valumisnopeus, w = ruudun leveys, gap = pystyväli, stop = pysähdyksen todennäköisyys,
-   crack/spring = erikoisruutujen osuus, sway = sivuttaisliike. lo/hi/win = kuvan varjot, valot ja ikkunat. */
+   crack/spring = erikoisruutujen osuus, sway = sivuttaisliike. scroll = vierivä rata. lo/hi/win = kuvan varjot, valot ja ikkunat. */
 const LEVELS = [
   { name: 'Morning rain',   v: 1.25, w: 1.2,  gap: 4.0, stop: .6,  crack: 0,   spring: .05, sway: 0,   lo: '#59606e', hi: '#eef0f6', win: '#fff1d8', night: 0 },
-  { name: 'Cloud ferry',v: 1.45, w: 1.17, gap: 4.1, stop: .55, crack: 0,   spring: .12, sway: 0,   lo: '#4d6677', hi: '#dff0f5', win: '#ffe6b8', night: .15 },
+  { name: 'Misty forest',v: 1.45, w: 1.17, gap: 4.1, stop: .55, crack: 0,   spring: .12, sway: 0,   scroll: 1, orbs: 6, bg: 'forest', lo: '#4d6677', hi: '#dff0f5', win: '#ffe6b8', night: .15 },
   { name: 'Brittle glass',v: 1.6,  w: 1.14, gap: 4.2, stop: .5,  crack: .25, spring: .1,  sway: 0,   lo: '#5d5570', hi: '#f7dfe6', win: '#ffd9a0', night: .3 },
   { name: 'Crosswind',  v: 1.7,  w: 1.12, gap: 4.2, stop: .45, crack: .15, spring: .12, sway: .9,  lo: '#3d5470', hi: '#c9d6f2', win: '#ffd08a', night: .6 },
   { name: 'Neon night',     v: 1.9,  w: 1.1,  gap: 4.3, stop: .42, crack: .28, spring: .14, sway: .5,  lo: '#43366e', hi: '#d2b6ea', win: '#ff9ccb', night: .9 },
@@ -38,7 +38,8 @@ const lam = (map, o) => new T.MeshLambertMaterial({ map, ...o });
 const FACES = { white: [face('#ffffff', '#c3cad8'), '#ffffff'], grey: [face('#a4afc0', '#66728a'), '#e4ebf6'], black: [face('#2c3444', '#10141d'), '#cbd6ea'],
   crack: [face('#fff2f6', '#e8b9ca', cracks), '#ffb0cb'], spring: [face('#2fd0c4', '#0e7f8c', g => { g.fillStyle = '#eafffb'; for (const y of [34, 66]) { g.beginPath(); g.moveTo(64, y - 8); g.lineTo(98, y + 22); g.lineTo(98, y + 36); g.lineTo(64, y + 8); g.lineTo(30, y + 36); g.lineTo(30, y + 22); g.fill(); } }), '#a6fff2'] };
 const MATS = {};
-for (const k in FACES) { const [m, top] = FACES[k], s = lam(m), t = new T.MeshLambertMaterial({ color: top, emissive: top, emissiveIntensity: .25 }); MATS[k] = [s, s, t, s, s, s]; }
+FACES.hold = [face('#e3ccff', '#9c5cf0'), '#f0e2ff'];
+for (const k in FACES) { const [m, top] = FACES[k], s = lam(m), t = new T.MeshLambertMaterial({ color: top, emissive: top, emissiveIntensity: .25 }); MATS[k] = [s, s, t, s, s, s]; if (k === 'hold') { s.emissive.set('#5a22b0'); s.emissiveIntensity = .45; } }
 const boxG = new T.BoxGeometry(1, 1, 1);
 const trailMat = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvasTex(64, 128, (g, w, h) => {
   for (let x = 0; x < w; x += 4) { const q = g.createLinearGradient(0, h, 0, rnd(0, h * .7)); q.addColorStop(0, `rgba(240,244,255,${rnd(.05, .6)})`); q.addColorStop(1, 'rgba(240,244,255,0)'); g.fillStyle = q; g.fillRect(x, 0, 4, h); }
@@ -47,8 +48,8 @@ const trailG = new T.PlaneGeometry(1, 1).translate(0, .5, 0);
 const shadow = new T.Mesh(new T.CircleGeometry(.5, 24).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#0a0d16', transparent: true, opacity: .4, depthWrite: false }));
 world.add(shadow);
 
-/* Kristallipallot: neljä joka tasolla, halkaisija noin puolet ruudusta. Pallo istuu aina ruudun päällä ja valuu sen mukana. */
-const NO = 4, orbs = [], ballG = new T.SphereGeometry(.3, 26, 20), baseG = new T.CylinderGeometry(.13, .21, .13, 20);
+/* Kristallipallot: neljä tasossa, vierivällä radalla kuusi, halkaisija noin puolet ruudusta. Pallo istuu aina ruudun päällä ja valuu sen mukana. */
+const NO = 6, orbs = [], ballG = new T.SphereGeometry(.3, 26, 20), baseG = new T.CylinderGeometry(.13, .21, .13, 20);
 const ballM = new T.MeshPhongMaterial({ shininess: 160, specular: '#ffffff', color: '#e4e0f2', emissive: '#4a2a80', emissiveIntensity: .3, map: canvasTex(128, 64, (g, w, h) => { // valkoinen kristalli, vaaleita särmiä
   g.fillStyle = '#f4f2fb'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 34; i++) { const x = rnd(0, w), y = rnd(0, h); g.fillStyle = ['rgba(255,255,255,.9)', 'rgba(150,140,190,.5)', 'rgba(222,232,250,.7)'][i % 3]; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-18, 18), y + rnd(-14, 14)); g.lineTo(x + rnd(-18, 18), y + rnd(-14, 14)); g.fill(); }
@@ -59,18 +60,21 @@ for (let i = 0; i < NO; i++) {
   const m = new T.Group(), ball = new T.Mesh(ballG, ballM), base = new T.Mesh(baseG, baseM), shine = new T.Mesh(ballG, shineM), aura = new T.Mesh(new T.PlaneGeometry(1.9, 1.9), auraM);
   base.position.y = -.33; shine.scale.set(.2, .26, .1); shine.position.set(-.11, .13, .24); aura.position.z = -.3; m.add(aura, ball, base, shine); world.add(m); orbs.push({ m, ball, x: 0, y: 0, got: false });
 }
-const found = () => orbs.filter(o => o.got).length;
-function placeOrbs(keep) { // yksi pallo kuhunkin neljännekseen, näkyvissä olevan ruudun päälle
+const total = () => cfg().orbs || 4, found = () => orbs.filter(o => o.got).length, ready = () => cfg().scroll || found() === total();
+const SPOTS = [.5, .9, 1.25, 1.8, 2.3, 2.8]; // vierivän radan pallojen paikat näytön leveyksinä
+function placeOrbs(keep) { // yksi pallo kuhunkin neljännekseen (tai radan paikkaan), näkyvissä olevan ruudun päälle
+  const c = cfg();
   orbs.forEach((o, i) => {
-    if (!keep) o.got = false; if (o.got) return;
-    const L = G.lanes[Math.floor((i + .5) * G.lanes.length / NO)], aim = rnd(-.05, .32) * G.H;
-    o.t = L.list.filter(t => !t.orb).sort((a, b) => Math.abs(a.y - aim) - Math.abs(b.y - aim))[0]; o.t.orb = o; dress(o.t); seat(o);
+    o.t = null; if (!keep) o.got = o.lost = false; o.on = i < total(); if (!o.on || o.got || o.lost) return;
+    if (c.scroll) { const x = (SPOTS[i] - .5) * G.W; if (x < right.goal - .8 && x > G.cam - G.W / 2) hang(o, G.lanes.reduce((a, b) => Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a)); }
+    else hang(o, G.lanes[Math.floor((i + .5) * G.lanes.length / total())]);
   });
 }
+function hang(o, L) { const aim = rnd(-.05, .32) * G.H; o.t = L.list.filter(t => !t.orb).sort((a, b) => Math.abs(a.y - aim) - Math.abs(b.y - aim))[0]; o.t.orb = o; dress(o.t); seat(o); }
 const seat = o => { o.x = xOf(o.t); o.y = topOf(o.t) + .39; };
 
 /* Tila */
-const G = { W: 30, H: 17, state: 'menu', lvl: 0, lives: 3, score: 0, time: 0, t: 0, prog: 0, tiles: [], lanes: [] };
+const G = { W: 30, H: 17, state: 'menu', lvl: 0, lives: 3, score: 0, time: 0, t: 0, cam: 0, camV: 0, roll: false, ext: 0, tiles: [], lanes: [] };
 const P = { x: 0, y: 0, vx: 0, vy: 0, on: null, face: 1, coy: 0, buf: 0, air: 1, z: .2 };
 const In = { l: 0, r: 0, j: 0 };
 let left, right, deco = [], best = 0;
@@ -95,40 +99,73 @@ const cfg = () => levelAt(G.lvl);
 function dress(t) { // arvo ruudulle tyyppi ja lisukkeet
   const c = cfg(), r = t.orb ? 1 : Math.random(); // pallon alla on aina tavallinen ruutu
   t.kind = r < c.crack ? 'crack' : r < c.crack + c.spring ? 'spring' : ['white', 'grey', 'black', 'white'][Math.random() * 4 | 0];
-  t.w = c.w * rnd(.88, 1.12); t.h = t.w; t.dx = rnd(-.35, .35); t.used = false; t.broke = 0; t.dip = 0; t.ph = rnd(0, 6.28);
+  t.w = c.w * rnd(.88, 1.12); t.h = t.w; t.dx = rnd(-.35, .35); t.used = false; t.hold = 0; t.broke = 0; t.dip = 0; t.ph = rnd(0, 6.28);
   t.mesh.material = MATS[t.kind]; t.mesh.scale.set(t.w, t.h, t.w * .8); t.mesh.visible = t.trail.visible = true;
   t.trail.scale.set(t.w * .92, rnd(1.4, 3.4), 1);
 }
-function build(keep) {
+const FALLING = ['#ffffff', '#ffffff', '#0d1118', '#aebccd', '#0d1118'];
+const len = () => cfg().scroll ? 1.5 + .5 * G.ext : 1; // radan pituus näytön leveyksinä
+function build(keep, oldW) {
   for (const t of G.tiles) world.remove(t.mesh, t.trail);
   for (const d of deco) world.remove(d);
   deco = []; G.tiles = []; G.lanes = [];
   const { W, H } = G, c = cfg(), lw = W > 22 ? 3.4 : 2.5, ry = H * (W / H < .8 ? .07 : -.1);
-  left = { x0: -W / 2 - 2, x1: -W / 2 + lw, y: ry }; right = { x0: W / 2 - lw, x1: W / 2 + 2, y: ry + (G.lvl % 3) * H * .07 };
+  if (keep) G.cam *= W / (oldW || W); else { G.cam = 0; G.ext = 0; G.roll = false; } G.camV = 0; cloud.on = false;
+  bg.use(c.bg || 'city');
+  left = { x0: -W / 2 - 2, x1: -W / 2 + lw, y: ry }; const e = W * (len() - .5);
+  right = { x0: e - lw, x1: e + 2, goal: e - lw, y: ry + (G.lvl % 3) * H * .07 * (c.scroll ? 0 : 1) };
   roof(left); roof(right);
-  const gapW = right.x0 - left.x1, n = Math.max(3, Math.round(gapW / 2.55)), st = gapW / n;
+  addLanes(left.x1, right.x0);
+  placeOrbs(keep);
+  drips.length = 0;
+  for (let i = 0; i < ND; i++) { drips.push({ x: rnd(0, W + 4), y: rnd(-H * .65, H * .65), z: rnd(-5, -1.6), s: [.1, .14, .2, .28][Math.random() * 4 | 0], len: rnd(.6, 3), v: 0, goal: 0, wait: rnd(0, 3), base: rnd(.35, 1.1) }); dripM.setColorAt(i, tint.set([...FALLING, RAINBOW[i % 5]][Math.random() * 6 | 0])); }
+  dripM.instanceColor.needsUpdate = true;
+}
+function addLanes(a, b, born = 1) {
+  const c = cfg(), H = G.H, n = Math.max(c.scroll ? 1 : 3, Math.round((b - a) / 2.55)), st = (b - a) / n;
   for (let i = 0; i < n; i++) {
-    const L = { x: left.x1 + st * (i + .5), base: c.v * rnd(.82, 1.18), list: [] }; G.lanes.push(L);
+    const L = { x: a + st * (i + .5), base: c.v * rnd(.82, 1.18), list: [] }; if (L.x < G.cam - G.W / 2 - 3) continue; G.lanes.push(L);
     const k = Math.ceil((H + 5) / c.gap) + 1, off = rnd(0, c.gap);
     for (let j = 0; j < k; j++) {
-      const t = { mesh: new T.Mesh(boxG, MATS.white), trail: new T.Mesh(trailG, trailMat), L, y: -H / 2 - 1 + off + j * c.gap, v: L.base, goal: L.base, wait: rnd(0, 3), halt: false };
+      const t = { mesh: new T.Mesh(boxG, MATS.white), trail: new T.Mesh(trailG, trailMat), L, y: -H / 2 - 1 + off + j * c.gap, v: L.base, goal: L.base, wait: rnd(0, 3), halt: false, born };
       world.add(t.mesh, t.trail); dress(t); L.list.push(t); G.tiles.push(t);
     }
   }
-  placeOrbs(keep);
-  drips.length = 0;
-  for (let i = 0; i < ND; i++) { drips.push({ x: rnd(-W / 2 - 2, W / 2 + 2), y: rnd(-H * .65, H * .65), z: rnd(-5, -1.6), s: [.1, .14, .2, .28][Math.random() * 4 | 0], len: rnd(.6, 3), v: 0, goal: 0, wait: rnd(0, 3), base: rnd(.35, 1.1) }); dripM.setColorAt(i, tint.set(['#ffffff', '#ffffff', '#0d1118', '#aebccd', '#0d1118', RAINBOW[i % 5]][Math.random() * 6 | 0])); }
-  dripM.instanceColor.needsUpdate = true;
 }
+/* Vierivä rata: jokainen pallo pidentää rataa puolella näytöllä. Maali liukuu kauemmas ja väliin syntyy uusia ruutuja. */
+function extend() {
+  const a = right.goal; G.ext++; right.goal += G.W / 2; addLanes(a, right.goal, 0);
+  orbs.forEach((o, i) => { const x = (SPOTS[i] - .5) * G.W; if (o.on && !o.got && !o.lost && !o.t && x < right.goal - .8 && x > G.cam) hang(o, G.lanes.reduce((p, q) => Math.abs(q.x - x) < Math.abs(p.x - x) ? q : p)); });
+}
+function scroll(dt) {
+  const c = cfg(), d = right.goal - right.x0; if (d > 0) { const m = Math.min(d, G.W * .7 * dt); right.x0 += m; right.x1 += m; }
+  right.g.position.x = right.x0 - right.base; if (!c.scroll) return;
+  const half = G.W / 2, s = (P.x - G.cam) / half; if (s > 0) G.roll = true;
+  // Rauhallinen perusvauhti, hieman nopeampi oikeassa reunassa; pysähtyy, kun velho on jäämässä vasempaan reunaan.
+  const goal = G.roll ? (1.1 + Math.max(0, s - .15) * 4.2) * clamp((s + .68) / .3, 0, 1) : 0;
+  G.camV += (goal - G.camV) * (1 - Math.exp(-3 * dt)); G.cam = Math.min(G.cam + G.camV * dt, (len() - 1) * G.W);
+  const edge = G.cam - half - 3; // taakse jääneet ruudut pois
+  G.lanes = G.lanes.filter(L => { if (L.x > edge) return true; for (const t of L.list) { world.remove(t.mesh, t.trail); if (t.orb) { t.orb.lost = true; t.orb.t = null; } if (P.on === t) P.on = null; } G.tiles = G.tiles.filter(t => t.L !== L); return false; });
+}
+/* Pilvi, jolta velho jatkaa vierivällä radalla pudottuaan */
+const cloud = { on: false, x0: 0, x1: 0, y: 0, g: new T.Group() };
+{ const m = new T.MeshLambertMaterial({ color: '#ffffff', emissive: '#8f86b8', emissiveIntensity: .35 }); [[-.9, 0, .42], [-.35, .08, .56], [.35, .04, .6], [.95, -.02, .4], [0, -.2, .55]].forEach(([x, y, s]) => { const b = new T.Mesh(ballG, m); b.scale.setScalar(s / .3); b.scale.y *= .7; b.position.set(x, y - .42, 0); cloud.g.add(b); }); cloud.g.visible = false; world.add(cloud.g); }
 const wall = canvasTex(256, 512, (g, w, h) => {
   g.fillStyle = '#2a3140'; g.fillRect(0, 0, w, h);
   for (let y = 0; y < h; y += 16) for (let x = -(y / 16 % 2) * 16; x < w; x += 32) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,255,255' : '0,0,0'},${rnd(.02, .09)})`; g.fillRect(x + 1, y + 1, 30, 14); }
   for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) { const x = 30 + c * 112, y = 46 + r * 122, lit = (r + c) % 3 !== 1; g.fillStyle = '#10141d'; g.fillRect(x - 6, y - 6, 88, 80); const q = g.createLinearGradient(0, y, 0, y + 68); q.addColorStop(0, lit ? '#ffe9b0' : '#4a5b74'); q.addColorStop(1, lit ? '#f0a24e' : '#263247'); g.fillStyle = q; g.fillRect(x, y, 76, 68); g.fillStyle = '#10141d'; g.fillRect(x + 35, y, 6, 68); g.fillRect(x, y + 30, 76, 5); g.fillStyle = '#4b566a'; g.fillRect(x - 10, y + 74, 96, 9); }
 });
 const wallM = new T.MeshLambertMaterial({ map: wall }), capM = new T.MeshLambertMaterial({ color: '#8592a8' }), capD = new T.MeshLambertMaterial({ color: '#4a5569' });
+const rock = canvasTex(256, 512, (g, w, h) => {
+  g.fillStyle = '#3c4a4b'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 150; i++) { const x = rnd(-20, w), y = rnd(0, h), a = rnd(26, 70), b = rnd(16, 40), v = rnd(-12, 22) | 0; g.fillStyle = `rgb(${66 + v},${80 + v},${82 + v})`; g.beginPath(); g.moveTo(x, y + b * .3); g.lineTo(x + a * .3, y); g.lineTo(x + a, y + b * .2); g.lineTo(x + a * .9, y + b); g.lineTo(x + a * .15, y + b * .9); g.fill(); g.strokeStyle = '#263133'; g.lineWidth = 3; g.stroke(); }
+  for (let x = 0; x < w; x += 7) { g.fillStyle = `hsl(${rnd(95, 150)},${rnd(22, 36)}%,${rnd(24, 38)}%)`; g.fillRect(x, 0, 8, rnd(16, 90)); }
+});
+const STONE = [new T.MeshLambertMaterial({ map: rock }), new T.MeshLambertMaterial({ color: '#6f9a6a' }), new T.MeshLambertMaterial({ color: '#3f6348' })];
 function roof(r) {
-  const w = r.x1 - r.x0, cx = (r.x0 + r.x1) / 2, h = 16, add = (m, sx, sy, sz, x, y, z) => { const b = new T.Mesh(boxG, m); b.scale.set(sx, sy, sz); b.position.set(x, y, z); world.add(b); deco.push(b); };
-  add(wallM, w - .3, h, 2.6, cx + (r === left ? -.15 : .15), r.y - h / 2 - .3, -.3); add(capM, w, .34, 3.2, cx, r.y - .17, -.2); add(capD, w - .14, .2, 2.95, cx, r.y - .44, -.25);
+  const [mw, mc, md] = cfg().bg === 'forest' ? STONE : [wallM, capM, capD], g = new T.Group(); r.g = g; r.base = r.x0; world.add(g); deco.push(g);
+  const w = r.x1 - r.x0, cx = (r.x0 + r.x1) / 2, h = Math.max(16, G.H / 2 + r.y + 3), add = (m, sx, sy, sz, x, y, z) => { const b = new T.Mesh(boxG, m); b.scale.set(sx, sy, sz); b.position.set(x, y, z); g.add(b); };
+  add(mw, w - .3, h, 2.6, cx + (r === left ? -.15 : .15), r.y - h / 2 - .3, -.3); add(mc, w, .34, 3.2, cx, r.y - .17, -.2); add(md, w - .14, .2, 2.95, cx, r.y - .44, -.25);
 }
 /* Höyry: pehmeitä pilviä, jotka nousevat ja haihtuvat */
 const steamT = canvasTex(64, 64, g => { const q = g.createRadialGradient(32, 32, 2, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,.85)'); q.addColorStop(.5, 'rgba(255,255,255,.35)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
@@ -138,12 +175,16 @@ function puff(x, y, col, size, life, up) { const p = steam[si = (si + 1) % steam
 /* Koko: maailma on aina ruudun levyinen, joten matka on vasemmasta reunasta oikeaan. */
 function resize() {
   const w = innerWidth, h = innerHeight; if (!w || !h) return;
-  const a = w / h, W = clamp(17 * a, 15, 36), H = W / a, big = Math.abs(W - G.W) > .5 || Math.abs(H - G.H) > .5;
+  const a = w / h, W = clamp(17 * a, 15, 36), H = W / a, was = G.W, big = Math.abs(W - G.W) > .5 || Math.abs(H - G.H) > .5;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, w > 1500 ? 1.5 : 2)); renderer.setSize(w, h, false);
   U.res.value.set(w, h); G.W = W; G.H = H; cam.aspect = a; cam.position.z = H / 2 / Math.tan(15 * Math.PI / 180); cam.updateProjectionMatrix();
-  if (big || !left) { build(!!left); if (G.state !== 'menu' || !P.on) spawn(); }
+  if (big || !left) { build(!!left, was); if (G.state !== 'menu' || !P.on) spawn(); }
 }
-function spawn() { Object.assign(P, { x: (Math.max(left.x0, -G.W / 2) + left.x1) / 2, y: left.y, vx: 0, vy: 0, on: left, face: 1, air: 1, buf: 0 }); hero.root.scale.setScalar(SIZE); hero.root.visible = true; G.prog = 0; }
+function spawn() {
+  let on = left, x = (Math.max(left.x0, -G.W / 2) + left.x1) / 2;
+  if (G.cam > 1) { on = cloud; x = G.cam - G.W * .12; Object.assign(cloud, { on: true, x0: x - 1.2, x1: x + 1.2, y: G.H * .12 }); cloud.g.position.set(x, cloud.y, .1); }
+  Object.assign(P, { x, y: on.y, vx: 0, vy: 0, on, face: 1, air: 1, buf: 0, boost: 0 }); hero.root.scale.setScalar(SIZE); hero.root.visible = true;
+}
 
 /* Yhden askeleen simulointi */
 const RUN = 7.2, JUMP = 14.6, GRAV = 29;
@@ -154,7 +195,9 @@ function step(dt) {
   for (const L of G.lanes) {
     L.list.sort((a, b) => a.y - b.y);
     L.list.forEach((t, i) => {
-      rhythm(t, L.base * gust, c.stop, dt);
+      if (t.born < 1) t.born = Math.min(1, t.born + dt * 1.6);
+      if (t.hold > 0) { t.hold -= dt; t.v = 0; t.ph -= dt * .8; if (t.hold <= 0) t.mesh.material = MATS[t.kind]; } // pallon ruutu odottaa 3 s
+      else rhythm(t, L.base * gust, c.stop, dt);
       const under = L.list[i - 1]; let v = t.v; if (under && t.y - under.y < 3.1) v = Math.min(v, under.v * .9);
       t.y -= v * dt; t.dip += ((P.on === t ? .12 : 0) - t.dip) * 12 * dt;
       if (t.broke > 0 && t.broke < 9) { t.broke -= dt; if (t.broke <= 0) { t.broke = 9; t.mesh.visible = t.trail.visible = false; burst(xOf(t), t.y - t.h / 2, 22, ['#fff2f6', '#ff5c98', '#e8b9ca'], 5); Sound.crack(); if (P.on === t) P.on = null; } }
@@ -162,7 +205,7 @@ function step(dt) {
     const f = L.list[0]; if (f.y < -H / 2 - 2.2) { if (P.on === f) P.on = null; f.y = Math.max(L.list[L.list.length - 1].y + c.gap * rnd(.92, 1.1), H / 2 + 2.4); dress(f); f.v = L.base; }
   }
   if (G.state !== 'play') return;
-  G.time += dt;
+  G.time += dt; scroll(dt);
   const ax = In.r - In.l, k = P.on ? 14 : 8; P.vx += (ax * RUN - P.vx) * (1 - Math.exp(-k * dt)); if (ax) P.face = ax;
   P.buf -= dt; P.coy = P.on ? .11 : P.coy - dt;
   if (P.on && P.on.L) { const nx = xOf(P.on); P.x += nx - (P.on.px ?? nx); }
@@ -173,9 +216,10 @@ function step(dt) {
   }
   if (!In.j && P.vy > 6 && !P.boost) P.vy -= 40 * dt; // lyhyt painallus = matala hyppy
   const py = P.y; P.x += P.vx * dt;
+  if (!P.on && cloud.on) { cloud.on = false; for (let i = 0; i < 12; i++) puff(cloud.g.position.x + rnd(-1.1, 1.1), cloud.y - .3, '#ffffff', rnd(.7, 1.3), rnd(.6, 1.1), .6); }
   if (P.on) {
     const o = P.on; P.y = o.L ? topOf(o) : o.y; P.vy = 0;
-    const [a, b] = o.L ? [xOf(o) - o.w / 2, xOf(o) + o.w / 2] : [o.x0, o.x1]; if (P.x < a - .3 || P.x > b + .3) P.on = null;
+        const [a, b] = o.L ? [xOf(o) - o.w / 2, xOf(o) + o.w / 2] : [o.x0, o.x1]; if (P.x < a - .3 || P.x > b + .3) P.on = null;
   } else {
     P.vy = Math.max(-17, P.vy - GRAV * dt); if (P.vy < 0) P.boost = 0; P.y += P.vy * dt;
     for (const r of [left, right]) if (P.x > r.x0 - .3 && P.x < r.x1 + .3) {
@@ -184,18 +228,17 @@ function step(dt) {
     }
     if (!P.on) for (const t of G.tiles) { if (t.broke === 9) continue; const y = topOf(t); if (P.vy <= 0 && py >= y - .06 && P.y <= y && Math.abs(P.x - xOf(t)) < t.w / 2 + .3) { touch(t, y); break; } }
   }
-  P.x = clamp(P.x, -G.W / 2 + .5, G.W / 2 - .5); if (P.y > H / 2 - 1.2) { P.y = H / 2 - 1.2; P.vy = Math.min(P.vy, 0); }
-  const a = left.x1, b = right.x0; G.prog = Math.max(G.prog, clamp((P.x - a) / (b - a), 0, 1));
-  for (const o of orbs) if (!o.got) seat(o);
-  for (const o of orbs) if (!o.got && Math.abs(P.x - o.x) < .8 && Math.abs(P.y + .85 - o.y) < 1.2) {
-    o.got = true; o.t.orb = null; G.score += 100; Sound.orb(found()); burst(o.x, o.y, 22, ['#ffffff', '#e6dcff', '#a45cff', '#f7b52c'], 5); hud(); if (found() === NO) { say('To the right rooftop!', 1.7); Sound.ready(); }
+  P.x = clamp(P.x, G.cam - G.W / 2 + .5, G.cam + G.W / 2 - .5); if (P.y > H / 2 - 1.2) { P.y = H / 2 - 1.2; P.vy = Math.min(P.vy, 0); }
+  for (const o of orbs) if (o.t) seat(o);
+  for (const o of orbs) if (o.t && Math.abs(P.x - o.x) < .8 && Math.abs(P.y + .85 - o.y) < 1.2) {
+    o.got = true; o.t.orb = null; o.t.hold = 3; o.t.mesh.material = MATS.hold; o.t = null; G.score += 100; Sound.orb(found()); burst(o.x, o.y, 22, ['#ffffff', '#e6dcff', '#a45cff', '#f7b52c'], 5); hud(); if (cfg().scroll) { extend(); say(found() === total() ? 'Full trail unlocked!' : 'The trail grows!', 1.3); } else if (found() === total()) { say('To the right rooftop!', 1.7); Sound.ready(); }
   }
-  if (P.on === right && found() === NO && P.x > right.x0 + .35) win();
+  if (P.on === right && ready() && P.x > right.x0 + .35) win();
   else if (P.y < -H / 2 - 1.6) die();
 }
 function touch(o, y) {
   P.y = y; P.on = o; P.air = 1; hero.landed(); burst(P.x, y, 7, WET, 2.4);
-  if (!o.L) { P.vy = 0; if (o === right && found() < NO) say(NO - found() === 1 ? '1 crystal ball to go' : `${NO - found()} crystal balls to go`, 1.6); return; }
+  if (!o.L) { P.vy = 0; if (o === right && !ready()) say(total() - found() === 1 ? '1 crystal ball to go' : `${total() - found()} crystal balls to go`, 1.6); return; }
   if (!o.used) { o.used = true; G.score += 10; }
   if (o.kind === 'spring') { P.on = null; P.vy = 19.5; P.boost = 1; o.dip = .4; Sound.spring(); burst(P.x, y, 16, RAINBOW, 5); return; }
   P.vy = 0; Sound.land(); if (o.kind === 'crack' && !o.broke) o.broke = 1.1;
@@ -210,11 +253,12 @@ function die() {
   later(1, () => { if (G.lives > 0) { spawn(); G.state = 'play'; } else { G.state = 'over'; Sound.over(); save(); card('Washed away', `You reached level ${G.lvl + 1} with ${G.score} points. Your best is ${best}.`, 'Retry level', true); } });
 }
 function win() {
-  const bonus = Math.max(0, Math.round(300 - G.time * 6)); G.score += 200 + bonus; G.state = 'win'; G.prog = 1.1; P.vx = 0; hud(); save(); Sound.win();
-  Sound.steam(); say('Made it!', 1.5);
+  // Vierivä rata palkitsee pituudesta, muut tasot nopeudesta.
+  const bonus = cfg().scroll ? Math.round(len() * 400) : Math.max(0, Math.round(300 - G.time * 6)); G.score += 200 + bonus; G.state = 'win'; P.vx = 0; hud(); save(); Sound.win();
+  Sound.steam(); say(cfg().scroll ? `Trail bonus ${bonus}` : 'Made it!', 1.9);
   later(END, () => { G.lvl++; if (G.lvl === LEVELS.length) { G.state = 'done'; card('The rain has stopped', `The wizard crossed the whole city with ${G.score} points. Your best is ${best}. You can keep going into endless rain.`, 'Keep going', true); } else begin(); });
 }
-function begin() { build(); spawn(); G.time = 0; G.state = 'play'; hud(); say(title()); document.activeElement?.blur?.(); }
+function begin() { build(); Sound.music(G.lvl < 2 ? 'music-1.mp3' : ''); U.flash.value = .7; spawn(); G.time = 0; G.state = 'play'; hud(); say(title()); document.activeElement?.blur?.(); }
 function save() { if (G.score > best) { best = G.score; try { localStorage.setItem('wizard-adventures.best', best); } catch (e) {} } }
 /* Pistelaskuri ZX Spectrumin 8x8-merkeillä ja väreillä */
 const ZX = { 0: '003C464A52623C00', 1: '0018280808083E00', 2: '003C42023C407E00', 3: '003C420C02423C00', 4: '00081828487E0800', 5: '007E407C02423C00', 6: '003C407C42423C00', 7: '007E020408101000', 8: '003C423C42423C00', 9: '003C42423E023C00',
@@ -231,7 +275,7 @@ const title = () => `<b>${G.lvl + 1}</b> ${cfg().name}`;
 function hud() {
   $('lvl').innerHTML = title(); zx();
   $('lives').innerHTML = [0, 1, 2].map(i => `<i class="${i < G.lives ? '' : 'off'}"></i>`).join(''); $('lives').setAttribute('aria-label', `${G.lives} lives`);
-  $('orbs').innerHTML = orbs.map((o, i) => `<i class="${i < found() ? 'got' : ''}"></i>`).join(''); $('orbs').setAttribute('aria-label', `${found()} of ${NO} crystal balls`);
+  $('orbs').innerHTML = orbs.slice(0, total()).map((o, i) => `<i class="${i < found() ? 'got' : ''}"></i>`).join(''); $('orbs').setAttribute('aria-label', `${found()} of ${total()} crystal balls`);
   $('touch').classList.toggle('on', G.state === 'play' || G.state === 'dead' || G.state === 'win');
 }
 const KEYS = () => document.body.classList.contains('touch') ? 'Move with the arrows on the left and jump on the right. Tap jump again in the air to use your magic wings.' : 'Move with the arrow keys or A and D. Jump with space, and press it again in the air to use your magic wings. P pauses.';
@@ -240,6 +284,7 @@ function pause() { if (G.state !== 'play') return; G.state = 'pause'; Sound.slee
 function press(again) {
   Sound.start(); Sound.sleep(false); $('panel').hidden = $('hud').hidden = false; $('panel').hidden = true; In.l = In.r = In.j = 0;
   if (G.state === 'pause' && !again) { G.state = 'play'; hud(); document.activeElement?.blur?.(); return; }
+  next = null;
   if (again) Object.assign(G, { lvl: 0, score: 0, lives: 3 }); else if (G.state === 'over') Object.assign(G, { lives: 3, score: 0 }); else if (G.state === 'done') G.lives = 3;
   begin();
 }
@@ -273,15 +318,16 @@ function draw(dt) {
   lerpC(U.lo, c.lo, k); lerpC(U.hi, c.hi, k); lerpC(U.win, c.win, k); U.night.value += (c.night - U.night.value) * k;
   U.t.value += dt * (calm ? .35 : 1);
   U.flash.value *= Math.exp(-7 * dt); if (c.storm && G.state === 'play' && (bolt -= dt) < 0) { bolt = rnd(5, 11); U.flash.value = calm ? .12 : .5; Sound.thunder(); }
-  const cx = calm ? 0 : P.x / G.W; U.shift.value += (cx - U.shift.value) * (1 - Math.exp(-2 * dt)); cam.position.x = U.shift.value * .9; cam.position.y = .7; cam.lookAt(U.shift.value * .25, 0, 0);
+  const cx = calm ? 0 : (P.x - G.cam) / G.W; U.shift.value += (cx - U.shift.value) * (1 - Math.exp(-2 * dt)); cam.position.x = G.cam + U.shift.value * .9; U.scroll.value = G.cam / G.W * .36; cam.position.y = .7; cam.lookAt(G.cam + U.shift.value * .25, 0, 0);
   hemi.intensity = .62 - .12 * U.night.value; sun.intensity = .5 - .08 * U.night.value;
 
-  for (const t of G.tiles) { const x = xOf(t), y = topOf(t), sh = t.broke > 0 && t.broke < 9 ? rnd(-.05, .05) : 0; t.mesh.position.set(x + sh, y - t.h / 2, -.1); t.trail.position.set(x, y - .1, -.8); }
-  orbs.forEach((o, i) => { o.m.visible = !o.got; if (o.t && !o.got) seat(o); o.m.position.set(o.x, o.y, .15); o.ball.rotation.y = G.t * .7 + i; });
-  const M = G.H * .62; let moving = G.state !== 'pause';
+  for (const t of G.tiles) { const x = xOf(t), y = topOf(t), sh = t.broke > 0 && t.broke < 9 ? rnd(-.05, .05) : 0; t.mesh.position.set(x + sh, y - t.h / 2, -.1); t.trail.position.set(x, y - .1, -.8); if (t.born < 1) t.mesh.scale.set(t.w * t.born + .01, t.h * t.born + .01, t.w * .8); else if (t.mesh.scale.x !== t.w) t.mesh.scale.set(t.w, t.h, t.w * .8); }
+  orbs.forEach((o, i) => { o.m.visible = !!o.t; if (o.t) seat(o); o.m.position.set(o.x, o.y, .15); o.ball.rotation.y = G.t * .7 + i; });
+  cloud.g.visible = cloud.on;
+  const M = G.H * .62, DW = G.W + 4; let moving = G.state !== 'pause';
   drips.forEach((d, i) => {
-    if (moving) { rhythm(d, d.base, .7, dt); d.y -= d.v * dt; if (d.y < -M) { d.y = M; d.x = rnd(-G.W / 2 - 2, G.W / 2 + 2); } }
-    dummy.rotation.set(0, 0, 0); dummy.position.set(d.x, d.y, d.z); dummy.scale.set(d.s, d.s, .05); dummy.updateMatrix(); dripM.setMatrixAt(i, dummy.matrix);
+    if (moving) { rhythm(d, d.base, .7, dt); d.y -= d.v * dt; if (d.y < -M) { d.y = M; d.x = rnd(0, DW); } }
+    dummy.rotation.set(0, 0, 0); dummy.position.set(((d.x - G.cam * .55) % DW + DW) % DW - DW / 2 + G.cam, d.y, d.z); dummy.scale.set(d.s, d.s, .05); dummy.updateMatrix(); dripM.setMatrixAt(i, dummy.matrix);
     dummy.position.y += d.s / 2; dummy.scale.set(d.s * .9, d.len, 1); dummy.updateMatrix(); dripT.setMatrixAt(i, dummy.matrix);
   });
   dripM.instanceMatrix.needsUpdate = dripT.instanceMatrix.needsUpdate = true;
@@ -296,7 +342,7 @@ function draw(dt) {
     puffT -= dt;
     if (puffT < 0) {
       if (G.state === 'win' && wait > .9 && wait < END - .3) { puffT = .03; puff(P.x + rnd(-.45, .45), P.y + rnd(.1, 1.2) + q * 1.4, ['#ffffff', '#efe6ff', '#cfa8ff'][Math.random() * 3 | 0], rnd(.8, 1.7), rnd(1, 1.8), 2.6); }
-      else if (G.state === 'play' && found() === NO) { puffT = .16; puff(rnd(right.x0 + .3, G.W / 2 - .2), right.y + .1, ['#ffffff', '#cfa8ff'][Math.random() * 2 | 0], rnd(.6, 1.1), rnd(1, 1.7), 1.2); }
+      else if (G.state === 'play' && ready()) { puffT = .16; puff(rnd(right.x0 + .3, right.x1 - 2.2), right.y + .1, ['#ffffff', '#cfa8ff'][Math.random() * 2 | 0], rnd(.6, 1.1), rnd(1, 1.7), 1.2); }
       else puffT = .05;
     }
   }

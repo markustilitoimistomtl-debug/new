@@ -10,7 +10,7 @@ const City = (() => {
 
   const frag = `
   precision highp float;
-  uniform sampler2D city,sky,mask;uniform vec2 res;uniform float t,night,flash,shift;uniform vec3 lo,hi,win;
+  uniform sampler2D city,sky,mask;uniform vec2 res;uniform float t,night,flash,shift,scroll,chroma,hz;uniform vec3 lo,hi,win;
   varying vec2 v;${GLSL}
   float sq(vec2 d){d=abs(d);return max(d.x,d.y);} // pisarat ovat neliöitä
   // Valuvat pisarat: jokaisessa sarakkeessa yksi pisara, joka takertelee ja jättää vanan.
@@ -35,21 +35,24 @@ const City = (() => {
     a=run(vec2(uv.x+7.,uv.y),9.,.022,.026);b=run(vec2(uv.x+3.3,uv.y),17.,.012,.034);
     vec2 o=a.xy+b.xy+e.xy+k.xy;float wet=clamp(a.z+b.z+e.z+k.z,0.,1.);
     // Kuvaa lasketaan hieman, jotta taivasta (E) näkyy enemmän; HZ = maski- ja taivasalueen korkeus kuvassa.
-    const float E=.10,HZ=180./941.;float ta=1672./941.;
+    const float E=.10;float HZ=hz;float ta=1672./941.;
     vec2 f=asp>ta?vec2(1.,ta/asp):vec2(asp/ta,1.);
-    vec2 cu=vec2((v.x-.5)*f.x*.97+.5+shift*.01+(1.-f.x)*-.12,(1.-v.y)*f.y+(1.-f.y)*.12)+vec2(o.x,-o.y)*.5;
+    vec2 cu=vec2((v.x-.5)*f.x*.97+.5+shift*.01+scroll+(1.-f.x)*-.12,(1.-v.y)*f.y+(1.-f.y)*.12)+vec2(o.x,-o.y)*.5;
     float py=cu.y-E,bias=mix(.5,-.7,wet);
     float m=py<0.?1.:py>HZ-.003?0.:texture2D(mask,vec2(cu.x,1.-py/HZ)).r;
-    float g=texture2D(city,vec2(cu.x,1.-max(py,0.)),bias).r;
+    vec3 g3=texture2D(city,vec2(cu.x,1.-max(py,0.)),bias).rgb;
     // Pilvet: taivas liukuu hitaasti vaakasuunnassa, ja päällä kulkee ohut nopeampi harso.
     float sy=clamp(cu.y/(HZ+E),0.,1.);
-    float s1=texture2D(sky,vec2(cu.x*.92+t*.0052,1.-sy*.97-.01)).r;
+    vec3 s3=texture2D(sky,vec2(cu.x*.92+t*.0052,1.-sy*.97-.01)).rgb;
     vec2 q=vec2(cu.x*4.2+t*.034,sy*7.);
     float ve=vn(q)*.5+vn(q*vec2(2.1,2.3)+4.)*.3+vn(q*vec2(4.3,4.9)+9.)*.2;
-    s1+=(smoothstep(.35,.8,ve)-.35)*.2*smoothstep(1.,.55,sy);
-    g=mix(g,s1,m);
-    vec3 col=mix(lo,hi,smoothstep(0.,1.,g))*(g*1.12+.015);
-    float lit=smoothstep(.52,.9,g)*(1.-m);
+    s3+=(smoothstep(.35,.8,ve)-.35)*mix(.2,.17,chroma)*smoothstep(1.,.55,sy);
+    // Metsän yllä ajelehtii ohuita usvalauttoja lähellä horisonttia.
+    float my=(py-HZ)/.42,mist=smoothstep(.45,.8,vn(vec2(cu.x*5.+t*.02,my*9.))*.6+vn(vec2(cu.x*11.-t*.015,my*17.))*.4)*smoothstep(-.12,.08,my)*smoothstep(1.,.1,my);
+    g3=mix(g3,vec3(.80,.85,.90),mist*.5*chroma);
+    g3=mix(g3,s3,m);float g=g3.r;
+    vec3 col=mix(lo,hi,smoothstep(0.,1.,g))*(g*1.12+.015);col=mix(col,g3*1.02,chroma);
+    float lit=smoothstep(.52,.9,g)*(1.-m)*(1.-chroma);
     col+=lit*win*(.22+night*.5);
     col+=wet*.055+smoothstep(.0,.02,o.y)*wet*.22*(1.-night*.6);
     col+=flash*vec3(.5,.55,.7);
@@ -59,11 +62,14 @@ const City = (() => {
 
   function backdrop(renderer) {
     const tex = (src, mip) => { const x = new THREE.Texture(), i = new Image(); x.wrapS = THREE.MirroredRepeatWrapping; x.generateMipmaps = !!mip; x.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; i.onload = () => { x.image = i; x.needsUpdate = true; }; i.src = src; return x; };
-    const u = { city: { value: tex(PHOTO.city, 1) }, sky: { value: tex(PHOTO.sky) }, mask: { value: tex(PHOTO.mask) }, res: { value: new THREE.Vector2(1, 1) }, t: { value: 0 }, night: { value: 0 }, flash: { value: 0 }, shift: { value: 0 }, lo: { value: new THREE.Color() }, hi: { value: new THREE.Color() }, win: { value: new THREE.Color() } };
+    const SETS = { city: PHOTO, forest: FOREST }, HZ = { city: 180 / 941, forest: 190 / 756 };
+    for (const k in SETS) { const p = SETS[k]; SETS[k] = { city: tex(p.city, 1), sky: tex(p.sky), mask: tex(p.mask) }; }
+    const u = { city: { value: null }, sky: { value: null }, mask: { value: null }, scroll: { value: 0 }, chroma: { value: 0 }, hz: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }, t: { value: 0 }, night: { value: 0 }, flash: { value: 0 }, shift: { value: 0 }, lo: { value: new THREE.Color() }, hi: { value: new THREE.Color() }, win: { value: new THREE.Color() } };
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}', fragmentShader: frag }));
     m.frustumCulled = false; m.renderOrder = -10;
-    return { mesh: m, u };
+    const use = k => { for (const n in SETS[k]) u[n].value = SETS[k][n]; u.hz.value = HZ[k]; u.chroma.value = +(k === 'forest'); };
+    use('city'); return { mesh: m, u, use };
   }
   return { backdrop };
 })();

@@ -1,6 +1,7 @@
 // Kaikki äänet syntetisoidaan: sateen kohina, soinnut ja askeleet, jotka soittavat melodiaa.
 const Sound = (() => {
-  let ac, out, noise, on = true, step = 0, chord = 0, timer;
+  let ac, out, noise, on = true, step = 0, chord = 0, timer, tune = null, want = false;
+  const play = () => { if (tune && want && on) tune.play().catch(() => {}); else if (tune) tune.pause(); };
   const scale = [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3, 784, 880], mel = [0, 2, 4, 3, 5, 4, 7, 5, 6, 4, 8, 7, 5, 3, 4, 2];
   function start() {
     if (ac) { ac.resume(); return; }
@@ -18,12 +19,14 @@ const Sound = (() => {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(.0004, t + len);
     o.connect(g).connect(out); o.start(t); o.stop(t + len + .05);
   }
-  function pad() { if (document.hidden) return; [[130.8, 196, 329.6], [110, 164.8, 261.6], [87.3, 174.6, 220], [98, 146.8, 246.9]][chord++ % 4].forEach(f => { tone(f, 7, .035, 'triangle', 0, 0, 2); tone(f * 1.004, 7, .02, 'sine', 0, 0, 2.4); }); }
+  function pad() { if (document.hidden || want) return; // taustamusiikin aikana ei sointuja
+    [[130.8, 196, 329.6], [110, 164.8, 261.6], [87.3, 174.6, 220], [98, 146.8, 246.9]][chord++ % 4].forEach(f => { tone(f, 7, .035, 'triangle', 0, 0, 2); tone(f * 1.004, 7, .02, 'sine', 0, 0, 2.4); }); }
   return {
-    start, get on() { return on; }, toggle() { on = !on; if (out) out.gain.value = on ? .8 : 0; return on; },
-    sleep(v) { if (ac) v ? ac.suspend() : ac.resume(); },
+    start, get on() { return on; }, toggle() { on = !on; if (out) out.gain.value = on ? .8 : 0; play(); return on; },
+    music(src) { want = !!src; if (src && !tune) { tune = new Audio(src); tune.loop = true; tune.volume = .5; } play(); },
+    sleep(v) { if (ac) v ? ac.suspend() : ac.resume(); if (v && tune) tune.pause(); else play(); },
     jump() { tone(300, .16, .09, 'triangle', 620); }, flap() { tone(520, .2, .07, 'triangle', 1100); tone(90, .16, .05, 'square', 140); },
-    land() { const f = scale[mel[step++ % mel.length]]; tone(f, .8, .13); tone(f * 2, .4, .035); },
+    land() { if (want) { tone(170, .09, .09, 'sine', 80); return; } const f = scale[mel[step++ % mel.length]]; tone(f, .8, .13); tone(f * 2, .4, .035); },
     spring() { tone(220, .4, .14, 'triangle', 1300); }, orb(n) { [0, 4, 7].forEach((s, i) => tone(523.3 * 2 ** ((s + n * 2) / 12), .9, .08, 'sine', 0, i * .06)); }, ready() { [392, 523.3, 659.3, 784].forEach((f, i) => tone(f, .9, .08, 'triangle', 0, .25 + i * .08)); },
     crack() { tone(190, .14, .06, 'square', 70); },
     fall() { tone(520, .6, .13, 'triangle', 90); tone(120, .35, .14, 'sine', 45, .5); },
