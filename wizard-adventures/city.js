@@ -62,7 +62,7 @@ const City = (() => {
     float m=py<0.?1.:py>HZ-.003?0.:texture2D(mask,vec2(cu.x,1.-py/HZ)).r;
     vec3 g3=texture2D(city,vec2(cu.x,1.-max(py,0.)),bias).rgb;
     // Pilvet: taivas liukuu hitaasti vaakasuunnassa, ja päällä kulkee ohut nopeampi harso.
-    float sy=clamp(cu.y/(HZ+ex),0.,1.);
+    float sy=clamp(cu.y/(HZ+ex),0.,1.),up=facade*max(0.,-cu.y);// up = talon kuvan yläpuolella
     vec3 s3=texture2D(sky,vec2(cu.x*skx+t*.0052*(1.+facade*.7),1.-sy*.97-.01)).rgb;
     vec2 q=vec2(cu.x*4.2+t*.034,sy*7.);
     float ve=vn(q)*.5+vn(q*vec2(2.1,2.3)+4.)*.3+vn(q*vec2(4.3,4.9)+9.)*.2;
@@ -72,6 +72,10 @@ const City = (() => {
     g3=mix(g3,vec3(.80,.85,.90),mist*.5*chroma*(1.-facade));
     g3=mix(g3,s3,m);float g=g3.r;
     vec3 col=mix(lo,hi,smoothstep(0.,1.,g))*(g*1.12+.015);col=mix(col,g3*1.02,chroma);
+    if(up>0.){vec2 cq=vec2(cu.x*2.2+t*.012,up*2.6);float cl=vn(cq)*.55+vn(cq*vec2(2.3,2.6)+3.)*.3+vn(cq*vec2(5.1,5.7)+8.)*.15; // valokuvan taivas vaihtuu pehmeästi pilvihattaroihin
+      col=mix(col,mix(vec3(.45,.55,.76),vec3(.62,.58,.80),smoothstep(0.,1.8,up))+vec3(.42,.34,.30)*smoothstep(.5,.82,cl),smoothstep(0.,.35,up));
+      float al=smoothstep(.3,4.2,up);vec2 sg=vec2((v.x-.5)*fit.x*fit.y/fit.x*asp,cu.y)*46.,si=floor(sg);float sh=h2(si); // korkealla ilta tummuu ja tähdet syttyvät
+      col=mix(col,col*vec3(.34,.30,.62)+vec3(.03,.02,.10),al);vec2 sd=fract(sg)-.5;col+=al*step(.965,sh)*step(max(abs(sd.x),abs(sd.y)),.07+.05*fract(sh*91.))*(.55+.45*sin(t*1.7+sh*700.));}
     float lit=smoothstep(.52,.9,g)*(1.-m)*(1.-chroma);
     col+=lit*win*(.22+night*.5);
     col+=wet*.055+smoothstep(.0,.02,o.y)*wet*.22*(1.-night*.6);
