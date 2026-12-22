@@ -48,6 +48,14 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #go{background:var(--coat);color:#1c1605;padding:0 26px;min-height:54px}
 #go:hover{background:#ffd95e}
 #alt{background:none;padding:0 14px;min-height:54px;text-decoration:underline;text-underline-offset:4px}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;cursor:pointer;background:rgba(16,12,34,.45);
+ padding:calc(2.5vh + env(safe-area-inset-top,0px)) 0 calc(1.5vh + env(safe-area-inset-bottom,0px))}
+#title>div{flex:1;min-height:0;display:flex}
+#title svg{display:block;flex:none;will-change:transform}
+#title button{align-self:center;background:none;min-height:56px;padding:0 24px;font:700 clamp(28px,5vh,46px)/1 "Pixelify Sans",Figtree,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#fff;text-shadow:3px 3px 0 #2a1150;animation:blink 1.2s steps(1) infinite}
+#title button:focus-visible{outline:none}
+@keyframes blink{65%{color:transparent;text-shadow:none}}
+@media(prefers-reduced-motion:reduce){#title button{animation:none}}
 #say{position:fixed;left:0;right:0;top:22%;text-align:center;font:700 clamp(30px,6vw,52px)/1.05 "Pixelify Sans",Figtree,sans-serif;pointer-events:none;opacity:0;transition:opacity .35s}
 #say span{background:var(--dark);padding:.18em .5em;display:inline-block}
 #say.on{opacity:1}
@@ -67,7 +75,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 </head>
 <body>
 <canvas id="c" aria-label="Game field"></canvas>
-<div id="hud">
+<div id="hud" hidden>
   <div id="lvl">Morning rain</div>
   <div id="lives" role="img" aria-label="3 lives"></div>
   <div id="orbs" role="img" aria-label="0 of 4 crystal balls"></div>
@@ -80,7 +88,11 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <div id="pad"><span><svg viewBox="0 0 20 20"><path d="M13 3v14L4 10z"/></svg></span><span><svg viewBox="0 0 20 20"><path d="M7 3v14l9-7z"/></svg></span></div>
   <div id="jump"><svg viewBox="0 0 20 20"><path d="M10 3l7 9h-4v5H7v-5H3z"/></svg></div>
 </div>
-<div id="panel"><div id="card">
+<div id="title" hidden>
+  <div><svg role="img" aria-label="Wizard Adventures"></svg></div>
+  <button>Press start</button>
+</div>
+<div id="panel" hidden><div id="card">
   <h1 id="ttl">Wizard Adventures</h1>
   <p id="txt">Rain runs down the window and carries the tiles with it. Hop across them, grab crystal balls for extra points, and reach the far right to vanish into the air as steam.</p>
   <p id="keys"></p>
@@ -96,6 +108,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <script src="phoenix.js"></script>
 <script src="sfx.js"></script>
 <script src="sound.js"></script>
+<script src="title.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

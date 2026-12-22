@@ -399,6 +399,7 @@ const KEYS = () => document.body.classList.contains('touch') ? 'Move with the ar
 function card(h, p, go, alt) { $('ttl').textContent = h; $('txt').textContent = p; $('go').textContent = go; $('alt').hidden = !alt; $('keys').textContent = KEYS(); $('keys').hidden = G.state === 'over' || G.state === 'done'; $('panel').hidden = false; $('hud').hidden = G.state === 'menu'; hud(); $('go').focus({ preventScroll: true }); }
 function pause() { if (G.state !== 'play') return; G.state = 'pause'; Sound.sleep(true); card('Paused', 'The rain is waiting for you.', 'Continue', true); }
 function press(again) {
+  Title.hide();
   Sound.start(); Sound.sleep(false); $('panel').hidden = $('hud').hidden = false; $('panel').hidden = true; In.l = In.r = In.j = 0;
   if (G.state === 'pause' && !again) { G.state = 'play'; hud(); document.activeElement?.blur?.(); return; }
   next = null;
@@ -481,9 +482,12 @@ function tick(dt) {
 function loop(now) { requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; tick(dt); draw(dt); }
 
 addEventListener('resize', resize); resize(); spawn();
-card('Wizard Adventures', $('txt').textContent, 'Play', false); if (best) $('keys').textContent += ` Your best: ${best}.`;
+Title.show(() => { // ensimmäinen painallus antaa selaimelle luvan soittaa ääntä
+  Sound.start(); Sound.sleep(false); Sound.music(cfg().music || '');
+  card('How to play', $('txt').textContent, 'Play', false); if (best) $('keys').textContent += ` Your best: ${best}.`;
+});
 window.claude?.hot?.snapshot?.(() => ({ lvl: G.lvl, score: G.score, lives: G.lives, on: G.state !== 'menu' }));
-const wake = d => { if (d && d.on && d.lives > 0) { G.lvl = d.lvl; G.score = d.score; G.lives = d.lives; build(); spawn(); G.state = 'pause'; card('Paused', 'The game was updated. Carry on from the same level.', 'Continue', true); } };
+const wake = d => { if (d && d.on && d.lives > 0) { Title.hide(); G.lvl = d.lvl; G.score = d.score; G.lives = d.lives; build(); spawn(); G.state = 'pause'; card('Paused', 'The game was updated. Carry on from the same level.', 'Continue', true); } };
 window.claude?.hot?.ready ? window.claude.hot.ready(wake) : wake(window.claude?.hot?.data);
 window.wizardGame = { phx: phoenix.root, G, P, In, tick, draw, jump, cam, xOf, topOf, press, LEVELS, orbs, wins, Q, wx, wy, get opened() { return opened; }, get magic() { return magic; }, set magic(v) { magic = v; }, get right() { return right; } };
 requestAnimationFrame(loop);
