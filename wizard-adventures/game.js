@@ -300,7 +300,7 @@ function step(dt) {
   P.x = clamp(P.x, G.cam - G.W / 2 + .5, G.cam + G.W / 2 - .5); if (P.y > H / 2 - 1.2) { P.y = H / 2 - 1.2; P.vy = Math.min(P.vy, 0); }
   for (const o of orbs) if (o.t) seat(o);
   for (const o of orbs) if (o.t && Math.abs(P.x - o.x) < .8 && Math.abs(P.y + .85 - o.y) < 1.2) {
-    o.got = true; o.t.orb = null; o.t.hold = 3; o.t.mesh.material = MATS.hold; o.t = null; G.score += 100; Sound.orb(found()); burst(o.x, o.y, 22, ['#ffffff', '#e6dcff', '#a45cff', '#f7b52c'], 5); hud(); if (cfg().scroll) { extend(); say(found() === total() ? 'Full trail unlocked!' : 'The trail grows!', 1.3); } else if (found() === total()) { say('To the right rooftop!', 1.7); Sound.ready(); }
+    o.got = true; o.t.orb = null; o.t.hold = 3; o.t.mesh.material = MATS.hold; o.t = null; G.score += 100; Sound.orb(found()); burst(o.x, o.y, 22, ['#ffffff', '#e6dcff', '#a45cff', '#f7b52c'], 5); hud(); if (cfg().scroll) { extend(); if (found() === total()) Sound.ready(); say(found() === total() ? 'Full trail unlocked!' : 'The trail grows!', 1.3); } else if (found() === total()) { say('To the right rooftop!', 1.7); Sound.ready(); }
   }
   if (P.on === right && ready() && P.x > right.x0 + .35) win();
   else if (P.y < -H / 2 - 1.6) die();
@@ -329,7 +329,7 @@ function win(how) {
   say(how ? { row: 'Full row!', all: 'Sixteen windows!', phoenix: 'Phoenix flight!' }[how] : cfg().scroll ? `Trail bonus ${bonus}` : 'Made it!', 1.9);
   hint = ''; later(END, () => { G.lvl++; if (G.lvl === LEVELS.length) { G.state = 'done'; card('The rain has stopped', `The wizard crossed the whole city with ${G.score} points. Your best is ${best}. You can keep going into endless rain.`, 'Keep going', true); } else begin(); });
 }
-function begin() { build(); Sound.music(G.lvl < 2 ? 'music-1.mp3' : G.lvl < 4 ? 'music-2.mp3' : ''); Sound.rain(!cfg().facade); U.flash.value = .7; spawn(); G.time = 0; G.state = 'play'; hud(); say(title()); hint = cfg().facade ? 'Open 16 windows or one full row. One of them hides magic.' : ''; document.activeElement?.blur?.(); }
+function begin() { build(); Sound.music(G.lvl < 2 ? 'music-1.mp3' : G.lvl < 4 ? `music-${G.lvl}.mp3` : ''); Sound.rain(!cfg().facade); U.flash.value = .7; spawn(); G.time = 0; G.state = 'play'; hud(); say(title()); hint = cfg().facade ? 'Open 16 windows or one full row. One of them hides magic.' : ''; document.activeElement?.blur?.(); }
 function save() { if (G.score > best) { best = G.score; try { localStorage.setItem('wizard-adventures.best', best); } catch (e) {} } }
 /* Pistelaskuri ZX Spectrumin 8x8-merkeillä ja väreillä */
 const ZX = { 0: '003C464A52623C00', 1: '0018280808083E00', 2: '003C42023C407E00', 3: '003C420C02423C00', 4: '00081828487E0800', 5: '007E407C02423C00', 6: '003C407C42423C00', 7: '007E020408101000', 8: '003C423C42423C00', 9: '003C42423E023C00',

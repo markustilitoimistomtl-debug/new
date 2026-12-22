@@ -1,4 +1,4 @@
-// Kaikki äänet syntetisoidaan: sateen kohina, soinnut ja askeleet, jotka soittavat melodiaa.
+// Taustamusiikki ja taikaefektit tulevat tiedostoista; hypyt, askeleet ja sade syntetisoidaan.
 const Sound = (() => {
   let ac, out, noise, on = true, step = 0, chord = 0, timer, tune = null, want = false, rainG; const tunes = {};
   const play = () => { if (tune && want && on) tune.play().catch(() => {}); else if (tune) tune.pause(); };
@@ -11,8 +11,13 @@ const Sound = (() => {
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < .004 ? 1.6 : .5);
     const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); noise = n.buffer = b; n.loop = true; f.type = 'lowpass'; f.frequency.value = 1500; g.gain.value = .055; rainG = g;
     n.connect(f).connect(g).connect(out); n.start();
-    pad(); timer = setInterval(pad, 6000);
+    load(); pad(); timer = setInterval(pad, 6000);
   }
+  // Efekti tiedostosta. Palauttaa false, jos se ei ole vielä valmis, jolloin soitetaan syntetisoitu varaääni.
+  const bufs = {};
+  function load() { for (const k in SFX) { const b = Uint8Array.from(atob(SFX[k]), c => c.charCodeAt(0)).buffer; ac.decodeAudioData(b, r => { bufs[k] = r; }, () => {}); } }
+  function fx(k, vol, wait = 0, rate = 1) { if (!ac || !bufs[k]) return false; const n = ac.createBufferSource(), g = ac.createGain(); n.buffer = bufs[k]; n.playbackRate.value = rate; g.gain.value = vol; n.connect(g).connect(out); n.start(ac.currentTime + wait); return true; }
+  let duckT; function duck(s) { if (!tune) return; const m = tune; m.volume = .18; clearTimeout(duckT); duckT = setTimeout(() => { for (const k in tunes) tunes[k].volume = .5; }, s * 1000); } // musiikki väistää fanfaaria
   function tone(f, len, vol, type = 'sine', to, wait = 0, att = .006) {
     if (!ac || ac.state !== 'running') return; const t = ac.currentTime + wait, o = ac.createOscillator(), g = ac.createGain();
     o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + len);
@@ -25,17 +30,17 @@ const Sound = (() => {
     start, get on() { return on; }, toggle() { on = !on; if (out) out.gain.value = on ? .8 : 0; play(); return on; },
     music(src) { want = !!src; const next = src ? tunes[src] || (tunes[src] = Object.assign(new Audio(src), { loop: true, volume: .5 })) : null; if (tune && tune !== next) tune.pause(); tune = next || tune; play(); },
     rain(v) { if (rainG) rainG.gain.value = v ? .055 : .008; },
-    window(n) { const f = scale[n % 5]; tone(150, .07, .1, 'square', 90); tone(f * 2, .7, .09, 'triangle', 0, .05); tone(f * 3, .5, .05, 'sine', 0, .12); },
-    phoenix() { [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => tone(392 * 2 ** (s / 12), 1.1, .09, 'triangle', 0, i * .08)); tone(900, 1.1, .1, 'sawtooth', 2100, .55, .05); },
+    window(n) { if (fx('window', .6, 0, 1 + (n % 4) * .03)) return; const f = scale[n % 5]; tone(150, .07, .1, 'square', 90); tone(f * 2, .7, .09, 'triangle', 0, .05); tone(f * 3, .5, .05, 'sine', 0, .12); },
+    phoenix() { if (fx('phoenix', .8)) { duck(5.5); return; } [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => tone(392 * 2 ** (s / 12), 1.1, .09, 'triangle', 0, i * .08)); tone(900, 1.1, .1, 'sawtooth', 2100, .55, .05); },
     sleep(v) { if (ac) v ? ac.suspend() : ac.resume(); if (v && tune) tune.pause(); else play(); },
     jump() { tone(300, .16, .09, 'triangle', 620); }, flap() { tone(520, .2, .07, 'triangle', 1100); tone(90, .16, .05, 'square', 140); },
     land() { if (want) { tone(170, .09, .09, 'sine', 80); return; } const f = scale[mel[step++ % mel.length]]; tone(f, .8, .13); tone(f * 2, .4, .035); },
-    spring() { tone(220, .4, .14, 'triangle', 1300); }, orb(n) { [0, 4, 7].forEach((s, i) => tone(523.3 * 2 ** ((s + n * 2) / 12), .9, .08, 'sine', 0, i * .06)); }, ready() { [392, 523.3, 659.3, 784].forEach((f, i) => tone(f, .9, .08, 'triangle', 0, .25 + i * .08)); },
+    spring() { tone(220, .4, .14, 'triangle', 1300); }, orb(n) { if (fx('orb', .7)) return; [0, 4, 7].forEach((s, i) => tone(523.3 * 2 ** ((s + n * 2) / 12), .9, .08, 'sine', 0, i * .06)); }, ready() { if (fx('ready', .7, .45)) return; [392, 523.3, 659.3, 784].forEach((f, i) => tone(f, .9, .08, 'triangle', 0, .25 + i * .08)); },
     crack() { tone(190, .14, .06, 'square', 70); },
     fall() { tone(520, .6, .13, 'triangle', 90); tone(120, .35, .14, 'sine', 45, .5); },
-    win() { step = 0; [0, 2, 3, 5, 7, 8].forEach((i, n) => tone(scale[i], .9, .12, 'triangle', 0, n * .09)); },
+    win() { step = 0; if (bufs.vanish) return; [0, 2, 3, 5, 7, 8].forEach((i, n) => tone(scale[i], .9, .12, 'triangle', 0, n * .09)); },
     over() { [5, 3, 2, 0].forEach((i, n) => tone(scale[i] / 2, .8, .13, 'triangle', 0, n * .2)); },
-    steam() { if (!ac || ac.state !== 'running') return; const t = ac.currentTime + .5, n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = noise; f.type = 'bandpass'; f.frequency.setValueAtTime(1800, t); f.frequency.exponentialRampToValueAtTime(6500, t + 1.8); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.22, t + .25); g.gain.exponentialRampToValueAtTime(.0005, t + 1.9); n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + 2); },
+    steam() { if (fx('vanish', .8)) { duck(3); return; } if (!ac || ac.state !== 'running') return; const t = ac.currentTime + .5, n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = noise; f.type = 'bandpass'; f.frequency.setValueAtTime(1800, t); f.frequency.exponentialRampToValueAtTime(6500, t + 1.8); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.22, t + .25); g.gain.exponentialRampToValueAtTime(.0005, t + 1.9); n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + 2); },
     thunder() { tone(70, 1.8, .22, 'sawtooth', 28, .25, .08); }
   };
 })();
