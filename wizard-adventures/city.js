@@ -10,7 +10,7 @@ const City = (() => {
 
   const frag = `
   precision highp float;
-  uniform sampler2D city,sky,mask,reed;uniform vec2 res;uniform float t,night,flash,shift,scroll,chroma,hz,facade,skx,wetK,veil,aurora,river;uniform vec4 fit;uniform vec3 pal[6],dim;uniform vec3 lo,hi,win;
+  uniform sampler2D city,sky,mask,reed;uniform vec2 res;uniform float t,night,flash,shift,scroll,chroma,hz,facade,skx,wetK,veil,aurora,river;uniform vec4 fit,rip[8];uniform vec3 pal[6],dim;uniform vec3 lo,hi,win;
   varying vec2 v;${GLSL}
   float sq(vec2 d){d=abs(d);return max(d.x,d.y);} // pisarat ovat neliöitä
   // Valuvat pisarat: jokaisessa sarakkeessa yksi pisara, joka takertelee ja jättää vanan.
@@ -42,6 +42,14 @@ const City = (() => {
     return c+(h2(gl_FragCoord.xy)-.5)/160.;}
   // Joen vesi: leveitä sumeita väripilviä, jotka ajelehtivat koko ajan samaan tahtiin; ei raitoja eikä sykettä.
   float sn(vec2 p){return vn(p)*.62+vn(p*1.9+vec2(5.2,1.7))*.26+vn(p*3.7+vec2(2.1,8.4))*.12;}
+  // Renkaat: jokaisesta loiskeesta leviää rauhallinen, pehmeä aaltorengas. Palauttaa (siirtymä, korkeus).
+  vec3 rings(vec2 c){
+    vec3 o=vec3(0.);
+    for(int i=0;i<8;i++){float a=t-rip[i].z;if(rip[i].w<=0.||a<0.||a>6.5)continue;
+      vec2 d=(c-rip[i].xy)*vec2(1.7778,2.3);float r=length(d),R=.015+.105*a,wd=.046+.013*a,x=(r-R)/wd; // vesi nähdään vinosti, joten rengas on litteä
+      float h=cos(x*2.1)*exp(-x*x*.6)*smoothstep(0.,.35,a)*pow(1.-a/6.5,1.5)*rip[i].w;
+      o+=vec3(d/max(r,.001)*h,h);}
+    return o;}
   vec3 water(vec2 p){
     vec2 q=p+.55*vec2(sn(p*.8+vec2(t*.021,3.)),sn(p*.8+vec2(7.,-t*.018)));
     float a=sn(q*vec2(1.1,1.3)+vec2(-t*.030,0.)),b=sn(q*vec2(.9,1.2)+vec2(t*.024,11.)),c=sn(q*vec2(1.3,1.6)+vec2(-t*.018,23.));
@@ -52,7 +60,7 @@ const City = (() => {
     if(river>.5){ // ranta ja metsä sellaisinaan; joen kohdalla kuvasta jää 20 % ja alla virtaa elävä vesi
       vec2 c=vec2((v.x-.5)*fit.x+.5+fit.z,.5-((v.y-.5)*fit.y-fit.w));vec2 p=vec2(c.x,1.-c.y);
       vec3 g=texture2D(city,p).rgb;vec3 mk=texture2D(mask,p).rgb;float m=mk.r,d=clamp((1.-c.y)/(1.-hz),0.,1.);
-      vec3 w=water(vec2(c.x*3.2,c.y*3.6));
+      vec3 rg=m>.01?rings(c):vec3(0.);vec3 w=water(vec2(c.x*3.2,c.y*3.6)+rg.xy*.34);w=mix(w,pal[3],clamp(rg.z,0.,1.)*.34)*(1.+.15*rg.z);
       float ry=floor(pow(d,.7)*70.);vec2 i=vec2(floor(c.x*150.-t*(1.5+3.*h1(ry+2.))),ry); // jokaisella rivillä vakionopeus, etteivät aallot veny vinoiksi ajan myötä
      float s=h2(vec2(floor(i.x/4.),i.y));
       w+=(river-1.)*step(.955,s)*(.5+.5*sin(t*2.2+s*900.))*.2;
@@ -99,7 +107,7 @@ const City = (() => {
     const SETS = { city: PHOTO, forest: FOREST, house: HOUSE, row: ROWHOUSE }, HZ = { city: 180 / 941, forest: 190 / 756, house: 680 / 1125, row: 62.5 / 756 };
     for (const k in SETS) { const p = SETS[k]; SETS[k] = { city: tex(p.city, 1), sky: tex(p.sky), mask: tex(p.mask) }; }
     SETS.river = { city: tex(RAPIDS.city, 1), mask: tex(RAPIDS.mask), reed: tex(RAPIDS.reed, 1) }; // ladataan heti, jotta tausta on valmis tason alkaessa
-    const u = { city: { value: null }, sky: { value: null }, mask: { value: null }, reed: { value: null }, scroll: { value: 0 }, chroma: { value: 0 }, hz: { value: 0 }, facade: { value: 0 }, skx: { value: .92 }, wetK: { value: 1 }, veil: { value: 1 }, aurora: { value: 0 }, river: { value: 0 }, dim: { value: new THREE.Color(1, 1, 1) }, pal: { value: Array.from({ length: 6 }, () => new THREE.Color()) }, fit: { value: new THREE.Vector4(1, 1, 0, 0) }, res: { value: new THREE.Vector2(1, 1) }, t: { value: 0 }, night: { value: 0 }, flash: { value: 0 }, shift: { value: 0 }, lo: { value: new THREE.Color() }, hi: { value: new THREE.Color() }, win: { value: new THREE.Color() } };
+    const u = { city: { value: null }, sky: { value: null }, mask: { value: null }, reed: { value: null }, scroll: { value: 0 }, chroma: { value: 0 }, hz: { value: 0 }, facade: { value: 0 }, skx: { value: .92 }, wetK: { value: 1 }, veil: { value: 1 }, aurora: { value: 0 }, river: { value: 0 }, dim: { value: new THREE.Color(1, 1, 1) }, pal: { value: Array.from({ length: 6 }, () => new THREE.Color()) }, fit: { value: new THREE.Vector4(1, 1, 0, 0) }, rip: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -99, 0)) }, res: { value: new THREE.Vector2(1, 1) }, t: { value: 0 }, night: { value: 0 }, flash: { value: 0 }, shift: { value: 0 }, lo: { value: new THREE.Color() }, hi: { value: new THREE.Color() }, win: { value: new THREE.Color() } };
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}', fragmentShader: frag }));
     m.frustumCulled = false; m.renderOrder = -10;
