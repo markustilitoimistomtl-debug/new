@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Wizard Adventures</title>
-<meta name="claude:search" content="Wizard Adventures is a 3D platform jumping game in the browser. A small bearded wizard in a golden hat hops across square tiles that trickle down a rainy window like water drops, from the left edge of the screen to the right rooftop, where the wizard turns to steam and crystal balls give extra points. Behind the glass are a black and white city, a scrolling misty forest and brick houses whose windows open, under drifting clouds, with a ZX Spectrum style score and time counter. Platformer, jumper, arcade.">
+<meta name="claude:search" content="Wizard Adventures is a 3D platform jumping game in the browser. A small bearded wizard in a golden hat hops across square tiles that trickle down a rainy window like water drops, from the left edge of the screen to the right rooftop, where the wizard turns to steam and each level hides crystal balls with a glow of their own that open the way onward. Behind the glass are a black and white city, a scrolling misty forest and brick houses whose windows open, under drifting clouds, with a ZX Spectrum style score and time counter. Platformer, jumper, arcade.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Figtree:wght@500;700&display=swap">
 <style>
 :root{color-scheme:dark;--ink:#f4f3f7;--dark:#141a24;--coat:#ffc928}
@@ -26,7 +26,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #orbs{gap:6px}
 @media(max-width:480px){#orbs i{width:14px!important;height:14px!important}}
 #orbs i{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 2px #7d6a99}
-#orbs i.got{background:radial-gradient(circle at 35% 30%,#fff 0 12%,#ece8f8 60%,#c9c0e4);box-shadow:0 0 8px 2px #9a45ff}
+#orbs i.got{background:radial-gradient(circle at 35% 30%,#fff 0 12%,#ece8f8 60%,#c9c0e4);box-shadow:0 0 5px 1px var(--g1,#9a45ff),0 0 9px 3px var(--g2,#9a45ff)}
 #orbs.win i{flex:none}
 #orbs.win em{font-style:normal;margin-left:6px}
 #orbs.win{gap:7px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -58,7 +58,14 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #title button:last-child:focus-visible{outline:none}
 @keyframes blink{65%{color:transparent;text-shadow:none}}
 @media(prefers-reduced-motion:reduce){#title button:last-child{animation:none}}
-#say{position:fixed;left:0;right:0;top:22%;text-align:center;font:700 clamp(30px,6vw,52px)/1.05 "Pixelify Sans",Figtree,sans-serif;pointer-events:none;opacity:0;transition:opacity .35s}
+#gems{position:fixed;left:50%;transform:translateX(-50%);display:flex;align-items:center;padding:9px 6px;background:var(--dark);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
+#gems.on{opacity:1;visibility:visible;transition:opacity .4s}
+#gems i{flex:none;width:var(--s);height:var(--s);margin:3px calc(var(--s)*.32);border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 14%,#efebfa 58%,#c9c3dc);box-shadow:0 0 calc(var(--s)*.22) calc(var(--s)*.08) var(--a),0 0 calc(var(--s)*.5) calc(var(--s)*.2) var(--b)}
+#gems i.now{animation:gem 1.1s ease-in-out infinite alternate}
+@keyframes gem{to{transform:scale(1.22)}}
+@media(prefers-reduced-motion:reduce){#gems i.now{animation:none}}
+.wisp{position:fixed;left:0;top:0;pointer-events:none}
+#say{position:fixed;left:0;right:0;top:max(22%,var(--say,0px));text-align:center;font:700 clamp(30px,6vw,52px)/1.05 "Pixelify Sans",Figtree,sans-serif;pointer-events:none;opacity:0;transition:opacity .35s}
 #say span{background:var(--dark);padding:.18em .5em;display:inline-block}
 #say.on{opacity:1}
 
@@ -85,6 +92,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <button id="mute" aria-label="Sound on or off"></button>
   <button id="pause" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button>
 </div>
+<div id="gems" role="img"></div>
 <div id="say" aria-live="polite"><span></span></div>
 <div id="touch">
   <div id="pad"><span><svg viewBox="0 0 20 20"><path d="M13 3v14L4 10z"/></svg></span><span><svg viewBox="0 0 20 20"><path d="M7 3v14l9-7z"/></svg></span></div>
@@ -97,7 +105,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 </div>
 <div id="panel" hidden><div id="card">
   <h1 id="ttl">Wizard Adventures</h1>
-  <p id="txt">Hop across the falling tiles and windows and reach the far right before the time runs out. Crystal balls give extra points, and some levels have their own rules, shown when they start.</p>
+  <p id="txt">Hop across the falling tiles and windows and reach the far right before the time runs out. Every level hides crystal balls with a glow of its own. You need at least one to move on, and every glow to finish the chapter.</p>
   <p id="keys"></p>
   <button id="go">Play</button><button id="alt" hidden>Start over</button>
 </div></div>

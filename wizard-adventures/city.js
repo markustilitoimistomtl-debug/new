@@ -88,12 +88,13 @@ const City = (() => {
     const tex = (src, mip) => { const x = new THREE.Texture(), i = new Image(); x.wrapS = THREE.MirroredRepeatWrapping; x.generateMipmaps = !!mip; x.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; i.onload = () => { x.image = i; x.needsUpdate = true; }; i.src = src; return x; };
     const SETS = { city: PHOTO, forest: FOREST, house: HOUSE, row: ROWHOUSE }, HZ = { city: 180 / 941, forest: 190 / 756, house: 680 / 1125, row: 62.5 / 756 };
     for (const k in SETS) { const p = SETS[k]; SETS[k] = { city: tex(p.city, 1), sky: tex(p.sky), mask: tex(p.mask) }; }
+    SETS.river = { city: tex(RAPIDS.city, 1), mask: tex(RAPIDS.mask) }; // ladataan heti, jotta tausta on valmis tason alkaessa
     const u = { city: { value: null }, sky: { value: null }, mask: { value: null }, scroll: { value: 0 }, chroma: { value: 0 }, hz: { value: 0 }, facade: { value: 0 }, skx: { value: .92 }, wetK: { value: 1 }, veil: { value: 1 }, aurora: { value: 0 }, river: { value: 0 }, dim: { value: new THREE.Color(1, 1, 1) }, pal: { value: Array.from({ length: 6 }, () => new THREE.Color()) }, fit: { value: new THREE.Vector4(1, 1, 0, 0) }, res: { value: new THREE.Vector2(1, 1) }, t: { value: 0 }, night: { value: 0 }, flash: { value: 0 }, shift: { value: 0 }, lo: { value: new THREE.Color() }, hi: { value: new THREE.Color() }, win: { value: new THREE.Color() } };
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}', fragmentShader: frag }));
     m.frustumCulled = false; m.renderOrder = -10;
     const use = k => { u.aurora.value = +(k === 'aurora'); u.river.value = k === 'river' ? 1 : k === 'pixel' ? 2 : 0; if (k === 'aurora') return;
-      if (k === 'river') { const s = SETS.river || (SETS.river = { city: tex(RAPIDS.city, 1), mask: tex(RAPIDS.mask) }); for (const n in s) s[n].wrapS = THREE.MirroredRepeatWrapping; u.city.value = s.city; u.mask.value = s.mask; return; }
+      if (k === 'river') { const s = SETS.river; u.city.value = s.city; u.mask.value = s.mask; return; }
       if (k === 'pixel') { const s = SETS.pixel || (SETS.pixel = River.scene()); u.city.value = s.city; u.mask.value = s.mask; u.hz.value = River.TOP; return; } for (const n in SETS[k]) u[n].value = SETS[k][n]; u.hz.value = HZ[k]; u.chroma.value = +(k !== 'city'); const h = k === 'house', row = k === 'row'; u.facade.value = +(h || row); u.wetK.value = +!h; u.veil.value = +!row; u.skx.value = h ? 2000 / HOUSE.skyWidth : row ? 1 : .92; };
     use('city'); return { mesh: m, u, use, sets: SETS };
   }
