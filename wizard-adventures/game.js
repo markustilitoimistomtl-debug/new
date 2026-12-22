@@ -3,11 +3,11 @@ const $ = id => document.getElementById(id), T = THREE, rnd = (a, b) => a + Math
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* Tasot. v = valumisnopeus, w = ruudun leveys, gap = pystyväli, stop = pysähdyksen todennäköisyys,
-   crack/spring = erikoisruutujen osuus, sway = sivuttaisliike. scroll = vierivä rata. lo/hi/win = kuvan varjot, valot ja ikkunat. */
+   crack/spring = erikoisruutujen osuus, sway = sivuttaisliike. scroll = vierivä rata, facade = talon ikkunalaudat. lo/hi/win = kuvan varjot, valot ja ikkunat. */
 const LEVELS = [
   { name: 'Morning rain',   v: 1.25, w: 1.2,  gap: 4.0, stop: .6,  crack: 0,   spring: .05, sway: 0,   lo: '#59606e', hi: '#eef0f6', win: '#fff1d8', night: 0 },
   { name: 'Misty forest',v: 1.45, w: 1.17, gap: 4.1, stop: .55, crack: 0,   spring: .12, sway: 0,   scroll: 1, orbs: 6, bg: 'forest', lo: '#4d6677', hi: '#dff0f5', win: '#ffe6b8', night: .15 },
-  { name: 'Brittle glass',v: 1.6,  w: 1.14, gap: 4.2, stop: .5,  crack: .25, spring: .1,  sway: 0,   lo: '#5d5570', hi: '#f7dfe6', win: '#ffd9a0', night: .3 },
+  { name: 'Sixteen windows', facade: 1, orbs: 0, bg: 'house',v: 1.6,  w: 1.14, gap: 4.2, stop: .5,  crack: .25, spring: .1,  sway: 0,   lo: '#5d5570', hi: '#f7dfe6', win: '#ffd9a0', night: .3 },
   { name: 'Crosswind',  v: 1.7,  w: 1.12, gap: 4.2, stop: .45, crack: .15, spring: .12, sway: .9,  lo: '#3d5470', hi: '#c9d6f2', win: '#ffd08a', night: .6 },
   { name: 'Neon night',     v: 1.9,  w: 1.1,  gap: 4.3, stop: .42, crack: .28, spring: .14, sway: .5,  lo: '#43366e', hi: '#d2b6ea', win: '#ff9ccb', night: .9 },
   { name: 'Thunderstorm',    v: 2.1,  w: 1.08,  gap: 4.3, stop: .4,  crack: .32, spring: .15, sway: .8,  lo: '#28405a', hi: '#a9c4dc', win: '#ffe2a0', night: 1, storm: 1 }
@@ -60,7 +60,7 @@ for (let i = 0; i < NO; i++) {
   const m = new T.Group(), ball = new T.Mesh(ballG, ballM), base = new T.Mesh(baseG, baseM), shine = new T.Mesh(ballG, shineM), aura = new T.Mesh(new T.PlaneGeometry(1.9, 1.9), auraM);
   base.position.y = -.33; shine.scale.set(.2, .26, .1); shine.position.set(-.11, .13, .24); aura.position.z = -.3; m.add(aura, ball, base, shine); world.add(m); orbs.push({ m, ball, x: 0, y: 0, got: false });
 }
-const total = () => cfg().orbs || 4, found = () => orbs.filter(o => o.got).length, ready = () => cfg().scroll || found() === total();
+const total = () => cfg().orbs ?? 4, found = () => orbs.filter(o => o.got).length, ready = () => !cfg().facade && (cfg().scroll || found() === total());
 const SPOTS = [.5, .9, 1.25, 1.8, 2.3, 2.8]; // vierivän radan pallojen paikat näytön leveyksinä
 function placeOrbs(keep) { // yksi pallo kuhunkin neljännekseen (tai radan paikkaan), näkyvissä olevan ruudun päälle
   const c = cfg();
@@ -85,6 +85,7 @@ const NP = 260, puffs = Array.from({ length: NP }, () => ({ l: 0 })), dummy = ne
 const puffM = new T.InstancedMesh(boxG, new T.MeshBasicMaterial(), NP), ND = 120, drips = [];
 const dripM = new T.InstancedMesh(boxG, new T.MeshBasicMaterial(), ND), dripT = new T.InstancedMesh(trailG, trailMat, ND);
 for (const m of [puffM, dripM, dripT]) { m.frustumCulled = false; world.add(m); }
+for (let i = 0; i < NP; i++) puffM.setColorAt(i, tint.set('#ffffff')); // värit käyttöön jo ennen ensimmäistä piirtoa
 function burst(x, y, n, cols, pow = 5) { for (let i = 0; i < n; i++) { const p = puffs[pi = (pi + 1) % NP], a = rnd(0, 6.28), s = rnd(.2, 1) * pow; Object.assign(p, { x, y, z: rnd(.2, 1), vx: Math.cos(a) * s, vy: Math.sin(a) * s + pow * .35, l: rnd(.4, .95), s: rnd(.07, .2) }); puffM.setColorAt(pi, tint.set(cols[Math.random() * cols.length | 0])); } puffM.instanceColor.needsUpdate = true; }
 const RAINBOW = ['#35c8ff', '#4b7bff', '#c04bff', '#ff4fae', '#4ff0b8', '#ffffff'], WET = ['#ffffff', '#d5e4f5', '#9fb6cf'];
 
@@ -110,8 +111,12 @@ function build(keep, oldW) {
   for (const d of deco) world.remove(d);
   deco = []; G.tiles = []; G.lanes = [];
   const { W, H } = G, c = cfg(), lw = W > 22 ? 3.4 : 2.5, ry = H * (W / H < .8 ? .07 : -.1);
+  for (const w of wins) world.remove(w.g, w.sill); wins.length = 0;
+  Object.assign(Q, { f: 1, k: 1, run: 7.2, jump: 14.6 }); dripM.visible = dripT.visible = !c.facade;
   if (keep) G.cam *= W / (oldW || W); else { G.cam = 0; G.ext = 0; G.roll = false; } G.camV = 0; cloud.on = false;
   bg.use(c.bg || 'city');
+  if (c.facade) { facade(keep); placeOrbs(false); return; }
+  U.fit.value.set(1, 1, 0, 0);
   left = { x0: -W / 2 - 2, x1: -W / 2 + lw, y: ry }; const e = W * (len() - .5);
   right = { x0: e - lw, x1: e + 2, goal: e - lw, y: ry + (G.lvl % 3) * H * .07 * (c.scroll ? 0 : 1) };
   roof(left); roof(right);
@@ -132,6 +137,69 @@ function addLanes(a, b, born = 1) {
     }
   }
 }
+/* Höyry: pehmeitä pilviä, jotka nousevat ja haihtuvat */
+const steamT = canvasTex(64, 64, g => { const q = g.createRadialGradient(32, 32, 2, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,.85)'); q.addColorStop(.5, 'rgba(255,255,255,.35)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
+const steam = Array.from({ length: 70 }, () => { const m = new T.Sprite(new T.SpriteMaterial({ map: steamT, transparent: true, depthWrite: false })); m.visible = false; world.add(m); return { m, l: 0 }; }); let si = 0;
+function puff(x, y, col, size, life, up) { const p = steam[si = (si + 1) % steam.length]; Object.assign(p, { x, y, l: life, max: life, size, vx: rnd(-.5, .5), up: up * rnd(.7, 1.3), ph: rnd(0, 6.28), a: rnd(.45, .85) }); p.m.material.color.set(col); p.m.material.rotation = p.ph; }
+
+/* Tiilitalo: ikkunat aukeavat, kun velho laskeutuu ikkunalaudalle. Mitat ovat valokuvan pikseleitä (2000 x 1125).
+   Taso päättyy, kun kokonainen rivi tai 16 ikkunaa on auki, tai kun löytyy ikkuna, johon feenikstaika on piilotettu. */
+const WX = [448, 590, 687, 784, 882, 980, 1078, 1176, 1274, 1372, 1528], WY = [[222, 291], [345, 417], [472, 543], [595, 667], [720, 793], [846, 920]], NEED = 16;
+const wins = [], Q = { f: 1, k: 1, run: 7.2, jump: 14.6 }; let opened = [], magic = -1;
+const sillM = new T.MeshLambertMaterial({ color: '#b5a48d' }), frameM = new T.MeshBasicMaterial({ color: '#191317' }), paneM = new T.MeshBasicMaterial({ side: T.DoubleSide });
+const roomM = ['#ffdf94', '#ffc873', '#ffe9b8', '#ffb98a'].map(col => new T.MeshBasicMaterial({ map: canvasTex(64, 112, (g, w, h) => {
+  const q = g.createRadialGradient(32, 34, 3, 32, 44, 74); q.addColorStop(0, '#fffbe6'); q.addColorStop(.3, col); q.addColorStop(1, '#a8541f'); g.fillStyle = q; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#5b2a1c'; g.fillRect(31, 0, 2, 22); g.beginPath(); g.moveTo(22, 33); g.lineTo(42, 33); g.lineTo(37, 21); g.lineTo(27, 21); g.fill();
+  for (const s of [0, 1]) { g.fillStyle = 'rgba(176,44,58,.92)'; g.beginPath(); const x = s ? w : 0, d = s ? -1 : 1; g.moveTo(x, 0); g.lineTo(x + d * 20, 0); g.quadraticCurveTo(x + d * 15, 60, x + d * 8, h); g.lineTo(x, h); g.fill(); }
+}) }));
+const warmM = new T.SpriteMaterial({ map: steamT, color: '#ffc46a', transparent: true, opacity: .5, depthWrite: false });
+const img = {}; // valokuvan sijoitus maailmaan
+const wx = px => (px / 2000 - .5) * img.w, wy = py => img.y + (.5 - py / 1125) * img.h;
+function pane(x0, x1, y0, y1, rise, hinge, cx) { // kaari ylhäällä; UV valokuvasta, jotta ikkunaruutu näyttää samalta avautuessaan
+  const s = new T.Shape(), top = x => y0 + rise * Math.pow(Math.abs(x) / 20, 2.4), n = 8; s.moveTo(x0, y1); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n; s.lineTo(x, top(x)); } s.lineTo(x1, y1);
+  const g = new T.ShapeGeometry(s), p = g.attributes.position, u = g.attributes.uv, k = img.h / 1125;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); if (cx === undefined) u.setXY(i, (x + 20) / 40, (y1 - y) / (y1 - y0)); else u.setXY(i, (cx + x) / 2000, 1 - y / 1125); p.setXYZ(i, (x - hinge) * k, (y1 - y) * k, 0); }
+  g.index.array.reverse(); return g;
+}
+function facade(keep) {
+  const { W, H } = G, tall = W / H < .8; img.h = tall ? H * .87 : H; img.w = img.h * 16 / 9; img.y = (H - img.h) / 2;
+  const f = img.h / 17; Object.assign(Q, { f, k: .6 * f, run: 4.7 * f, jump: 11.4 * f });
+  left = { x0: -img.w, x1: img.w, y: wy(1094) }; right = { x0: 1e9, x1: 1e9, goal: 1e9, base: 1e9, y: 0, g: new T.Group() };
+  if (!keep) { opened = []; magic = Math.random() * 66 | 0; }
+  paneM.map = bg.sets.house.city;
+  WY.forEach(([a, b], r) => WX.forEach((c, i) => {
+    const w = { r, i, id: r * 11 + i, x0: wx(c - 29), x1: wx(c + 29), y: wy(b), a: 0, g: new T.Group(), sill: new T.Mesh(boxG, sillM) };
+    w.sill.scale.set(w.x1 - w.x0, .13 * f, .5 * f); w.sill.position.set(wx(c), w.y - .065 * f, .12 * f); w.g.position.set(wx(c), w.y, 0); world.add(w.g, w.sill); wins.push(w);
+    if (opened.includes(w.id)) { dressWindow(w); w.a = 1; }
+  }));
+}
+function dressWindow(w) {
+  const [a, b] = WY[w.r], c = WX[w.i] + 1, rise = w.r < 2 ? 17 : 6, k = img.h / 1125, add = (geo, m, x, z) => { const o = new T.Mesh(geo, m); o.position.set(x * k, 0, z); w.g.add(o); return o; };
+  const glow = new T.Sprite(warmM); glow.scale.set(120 * k, 150 * k, 1); glow.position.set(0, 36 * k, .02); w.g.add(glow);
+  const fr = add(pane(-20, 20, a, b, rise, 0), frameM, 1, .03); fr.scale.set(1.08, 1.03, 1);
+  add(pane(-20, 20, a, b, rise, 0), roomM[w.id % 4], 1, .04).scale.set(.94, .97, 1);
+  w.l = add(pane(-20, 0, a, b, rise, -20, c), paneM, -19, .06); w.rr = add(pane(0, 20, a, b, rise, 20, c), paneM, 21, .06);
+}
+const rowOf = r => opened.filter(i => (i / 11 | 0) === r).length, bestRow = () => Math.max(...WY.map((_, r) => rowOf(r)));
+function openWindow(w) {
+  if (opened.includes(w.id)) return false; opened.push(w.id); dressWindow(w); G.score += 25; Sound.window(opened.length);
+  burst(wx(WX[w.i]), w.y + .5 * Q.f, 14, ['#ffd06a', '#fff0c0', '#ff9a4a'], 3 * Q.f); hud();
+  if (w.id === magic) fly(); else if (rowOf(w.r) === 11) win('row'); else if (opened.length >= NEED) win('all');
+  return true;
+}
+/* Feeniks lentää itse kuvan oikeaan reunaan */
+const phoenix = Phoenix.create(); world.add(phoenix.root); let flyT = 0, fx = 0, fy = 0;
+function fly() { G.state = 'fly'; flyT = 0; fx = P.x; fy = P.y + .7 * Q.f; hud(); say('Phoenix magic!', 2.2); Sound.phoenix(); burst(fx, fy, 70, ['#ffc531', '#ff7a1c', '#e8372c', '#fff0a8'], 9 * Q.f); U.flash.value = .5; hero.root.visible = false; phoenix.root.visible = true; }
+function flying(dt) {
+  flyT += dt; const go = clamp((flyT - .8) / 1.2, 0, 1), top = G.H / 2 - 2.6 * Q.f;
+  fx += go * 6.2 * Q.f * dt; fy += (Math.min(top, P.y + 1.6 * Q.f + flyT * .5 * Q.f) - fy) * (1 - Math.exp(-1.8 * dt));
+  follow(dt, fx); const y = fy + Math.sin(flyT * 2.6) * .35 * Q.f;
+  phoenix.root.position.set(fx, y, 1.6 * Q.f); phoenix.root.rotation.set(.62, -.5, .1); phoenix.root.scale.setScalar(Q.f * 1.05 * Math.min(1, .15 + flyT * 1.7)); phoenix.update(dt, .1 + Math.cos(flyT * 2.6) * .12);
+  if (Math.random() < dt * 45) burst(fx - rnd(.3, 2) * Q.f, y + rnd(-.3, .3) * Q.f, 1, ['#ffc531', '#ff7a1c', '#e8372c', '#ff5fa0'], 1.5 * Q.f);
+  if (fx > Math.min(img.w / 2, G.cam + G.W / 2) + 2.6 * Q.f && go === 1) { phoenix.root.visible = false; win('phoenix'); }
+}
+function follow(dt, x) { const m = Math.max(0, (img.w - G.W) / 2); G.cam += (clamp(x, -m, m) - G.cam) * (1 - Math.exp(-5 * dt)); }
+
 /* Vierivä rata: jokainen pallo pidentää rataa puolella näytöllä. Maali liukuu kauemmas ja väliin syntyy uusia ruutuja. */
 function extend() {
   const a = right.goal; G.ext++; right.goal += G.W / 2; addLanes(a, right.goal, 0);
@@ -167,11 +235,6 @@ function roof(r) {
   const w = r.x1 - r.x0, cx = (r.x0 + r.x1) / 2, h = Math.max(16, G.H / 2 + r.y + 3), add = (m, sx, sy, sz, x, y, z) => { const b = new T.Mesh(boxG, m); b.scale.set(sx, sy, sz); b.position.set(x, y, z); g.add(b); };
   add(mw, w - .3, h, 2.6, cx + (r === left ? -.15 : .15), r.y - h / 2 - .3, -.3); add(mc, w, .34, 3.2, cx, r.y - .17, -.2); add(md, w - .14, .2, 2.95, cx, r.y - .44, -.25);
 }
-/* Höyry: pehmeitä pilviä, jotka nousevat ja haihtuvat */
-const steamT = canvasTex(64, 64, g => { const q = g.createRadialGradient(32, 32, 2, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,.85)'); q.addColorStop(.5, 'rgba(255,255,255,.35)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
-const steam = Array.from({ length: 70 }, () => { const m = new T.Sprite(new T.SpriteMaterial({ map: steamT, transparent: true, depthWrite: false })); m.visible = false; world.add(m); return { m, l: 0 }; }); let si = 0;
-function puff(x, y, col, size, life, up) { const p = steam[si = (si + 1) % steam.length]; Object.assign(p, { x, y, l: life, max: life, size, vx: rnd(-.5, .5), up: up * rnd(.7, 1.3), ph: rnd(0, 6.28), a: rnd(.45, .85) }); p.m.material.color.set(col); p.m.material.rotation = p.ph; }
-
 /* Koko: maailma on aina ruudun levyinen, joten matka on vasemmasta reunasta oikeaan. */
 function resize() {
   const w = innerWidth, h = innerHeight; if (!w || !h) return;
@@ -181,13 +244,15 @@ function resize() {
   if (big || !left) { build(!!left, was); if (G.state !== 'menu' || !P.on) spawn(); }
 }
 function spawn() {
+  phoenix.root.visible = false;
   let on = left, x = (Math.max(left.x0, -G.W / 2) + left.x1) / 2;
-  if (G.cam > 1) { on = cloud; x = G.cam - G.W * .12; Object.assign(cloud, { on: true, x0: x - 1.2, x1: x + 1.2, y: G.H * .12 }); cloud.g.position.set(x, cloud.y, .1); }
-  Object.assign(P, { x, y: on.y, vx: 0, vy: 0, on, face: 1, air: 1, buf: 0, boost: 0 }); hero.root.scale.setScalar(SIZE); hero.root.visible = true;
+  if (cfg().facade) { x = wx(330); G.cam = -Math.max(0, (img.w - G.W) / 2); }
+  else if (G.cam > 1) { on = cloud; x = G.cam - G.W * .12; Object.assign(cloud, { on: true, x0: x - 1.2, x1: x + 1.2, y: G.H * .12 }); cloud.g.position.set(x, cloud.y, .1); }
+  Object.assign(P, { x, y: on.y, vx: 0, vy: 0, on, face: 1, air: 1, buf: 0, boost: 0 }); hero.root.scale.setScalar(SIZE * Q.k); hero.root.visible = true;
 }
 
 /* Yhden askeleen simulointi */
-const RUN = 7.2, JUMP = 14.6, GRAV = 29;
+const GRAV = 29;
 const topOf = t => t.y - t.dip, xOf = t => t.L.x + t.dx + Math.sin(G.t * .8 + t.ph) * cfg().sway * .7;
 function step(dt) {
   G.t += dt; const c = cfg(), H = G.H; let gust = 1;
@@ -204,30 +269,34 @@ function step(dt) {
     });
     const f = L.list[0]; if (f.y < -H / 2 - 2.2) { if (P.on === f) P.on = null; f.y = Math.max(L.list[L.list.length - 1].y + c.gap * rnd(.92, 1.1), H / 2 + 2.4); dress(f); f.v = L.base; }
   }
+  for (const w of wins) if (w.l && w.a < 1) w.a = Math.min(1, w.a + dt * 2.6);
+  if (G.state === 'fly') flying(dt);
   if (G.state !== 'play') return;
   G.time += dt; scroll(dt);
-  const ax = In.r - In.l, k = P.on ? 14 : 8; P.vx += (ax * RUN - P.vx) * (1 - Math.exp(-k * dt)); if (ax) P.face = ax;
+  const ax = In.r - In.l, k = P.on ? 14 : 8; P.vx += (ax * Q.run - P.vx) * (1 - Math.exp(-k * dt)); if (ax) P.face = ax;
   P.buf -= dt; P.coy = P.on ? .11 : P.coy - dt;
   if (P.on && P.on.L) { const nx = xOf(P.on); P.x += nx - (P.on.px ?? nx); }
   for (const t of G.tiles) t.px = xOf(t);
   if (P.buf > 0) {
-    if (P.coy > 0) { P.vy = JUMP; P.on = null; P.coy = P.buf = 0; Sound.jump(); burst(P.x, P.y, 6, WET, 2.5); }
-    else if (P.air > 0) { P.vy = JUMP * .88; P.air = 0; P.buf = 0; hero.flap(); Sound.flap(); burst(P.x, P.y + .6, 10, RAINBOW, 3); }
+    if (P.coy > 0) { P.vy = Q.jump; P.on = null; P.coy = P.buf = 0; Sound.jump(); burst(P.x, P.y, 6, WET, 2.5); }
+    else if (P.air > 0) { P.vy = Q.jump * .88; P.air = 0; P.buf = 0; hero.flap(); Sound.flap(); burst(P.x, P.y + .6, 10, RAINBOW, 3); }
   }
-  if (!In.j && P.vy > 6 && !P.boost) P.vy -= 40 * dt; // lyhyt painallus = matala hyppy
+  if (!In.j && P.vy > 6 * Q.f && !P.boost) P.vy -= 40 * Q.f * dt; // lyhyt painallus = matala hyppy
   const py = P.y; P.x += P.vx * dt;
   if (!P.on && cloud.on) { cloud.on = false; for (let i = 0; i < 12; i++) puff(cloud.g.position.x + rnd(-1.1, 1.1), cloud.y - .3, '#ffffff', rnd(.7, 1.3), rnd(.6, 1.1), .6); }
   if (P.on) {
     const o = P.on; P.y = o.L ? topOf(o) : o.y; P.vy = 0;
-        const [a, b] = o.L ? [xOf(o) - o.w / 2, xOf(o) + o.w / 2] : [o.x0, o.x1]; if (P.x < a - .3 || P.x > b + .3) P.on = null;
+    const [a, b] = o.L ? [xOf(o) - o.w / 2, xOf(o) + o.w / 2] : [o.x0, o.x1]; if (P.x < a - .3 * Q.k || P.x > b + .3 * Q.k) P.on = null;
   } else {
-    P.vy = Math.max(-17, P.vy - GRAV * dt); if (P.vy < 0) P.boost = 0; P.y += P.vy * dt;
+    P.vy = Math.max(-17 * Q.f, P.vy - GRAV * Q.f * dt); if (P.vy < 0) P.boost = 0; P.y += P.vy * dt;
     for (const r of [left, right]) if (P.x > r.x0 - .3 && P.x < r.x1 + .3) {
       if (P.vy <= 0 && py >= r.y - .02 && P.y <= r.y) { touch(r, r.y); break; }
       if (P.y < r.y - .05 && py < r.y) { P.x = r === left ? r.x1 + .3 : r.x0 - .3; P.vx = 0; }
     }
+    if (!P.on) for (const w of wins) if (P.vy <= 0 && py >= w.y - .02 && P.y <= w.y && P.x > w.x0 - .25 * Q.k && P.x < w.x1 + .25 * Q.k) { touch(w, w.y); break; }
     if (!P.on) for (const t of G.tiles) { if (t.broke === 9) continue; const y = topOf(t); if (P.vy <= 0 && py >= y - .06 && P.y <= y && Math.abs(P.x - xOf(t)) < t.w / 2 + .3) { touch(t, y); break; } }
   }
+  if (c.facade) { const m = Math.min(img.w, Math.max(G.W, img.w)) / 2 - .5; P.x = clamp(P.x, -m, m); follow(dt, P.x); if (P.y > H / 2 - 1.4 * Q.k) { P.y = H / 2 - 1.4 * Q.k; P.vy = Math.min(P.vy, 0); } return; }
   P.x = clamp(P.x, G.cam - G.W / 2 + .5, G.cam + G.W / 2 - .5); if (P.y > H / 2 - 1.2) { P.y = H / 2 - 1.2; P.vy = Math.min(P.vy, 0); }
   for (const o of orbs) if (o.t) seat(o);
   for (const o of orbs) if (o.t && Math.abs(P.x - o.x) < .8 && Math.abs(P.y + .85 - o.y) < 1.2) {
@@ -238,6 +307,7 @@ function step(dt) {
 }
 function touch(o, y) {
   P.y = y; P.on = o; P.air = 1; hero.landed(); burst(P.x, y, 7, WET, 2.4);
+  if (o.sill) { P.vy = 0; if (!openWindow(o)) Sound.land(); return; }
   if (!o.L) { P.vy = 0; if (o === right && !ready()) say(total() - found() === 1 ? '1 crystal ball to go' : `${total() - found()} crystal balls to go`, 1.6); return; }
   if (!o.used) { o.used = true; G.score += 10; }
   if (o.kind === 'spring') { P.on = null; P.vy = 19.5; P.boost = 1; o.dip = .4; Sound.spring(); burst(P.x, y, 16, RAINBOW, 5); return; }
@@ -245,20 +315,21 @@ function touch(o, y) {
 }
 
 /* Pelin kulku */
-const END = 3; let wait = 0, next = null, sayT = 0;
+const END = 3; let hint = '', wait = 0, next = null, sayT = 0;
 const later = (s, f) => { wait = s; next = f; };
-function say(s, d = 1.7) { $('say').firstElementChild.innerHTML = s; $('say').classList.add('on'); sayT = d; }
+function say(s, d = 1.7) { $('say').firstElementChild.innerHTML = s; $('say').classList.add('on'); $('say').classList.toggle('hint', s.length > 30); sayT = d; }
 function die() {
   G.lives--; hud(); Sound.fall(); burst(P.x, -G.H / 2 + .2, 34, WET.concat('#ffc21f'), 9); hero.root.visible = false; G.state = 'dead';
   later(1, () => { if (G.lives > 0) { spawn(); G.state = 'play'; } else { G.state = 'over'; Sound.over(); save(); card('Washed away', `You reached level ${G.lvl + 1} with ${G.score} points. Your best is ${best}.`, 'Retry level', true); } });
 }
-function win() {
+function win(how) {
   // Vierivä rata palkitsee pituudesta, muut tasot nopeudesta.
-  const bonus = cfg().scroll ? Math.round(len() * 400) : Math.max(0, Math.round(300 - G.time * 6)); G.score += 200 + bonus; G.state = 'win'; P.vx = 0; hud(); save(); Sound.win();
-  Sound.steam(); say(cfg().scroll ? `Trail bonus ${bonus}` : 'Made it!', 1.9);
-  later(END, () => { G.lvl++; if (G.lvl === LEVELS.length) { G.state = 'done'; card('The rain has stopped', `The wizard crossed the whole city with ${G.score} points. Your best is ${best}. You can keep going into endless rain.`, 'Keep going', true); } else begin(); });
+  const bonus = how ? { row: 800, all: 600, phoenix: 1000 }[how] + Math.max(0, Math.round(300 - G.time * 3)) : cfg().scroll ? Math.round(len() * 400) : Math.max(0, Math.round(300 - G.time * 6)); G.score += 200 + bonus; G.state = 'win'; P.vx = 0; hud(); save(); Sound.win();
+  if (how !== 'phoenix') Sound.steam();
+  say(how ? { row: 'Full row!', all: 'Sixteen windows!', phoenix: 'Phoenix flight!' }[how] : cfg().scroll ? `Trail bonus ${bonus}` : 'Made it!', 1.9);
+  hint = ''; later(END, () => { G.lvl++; if (G.lvl === LEVELS.length) { G.state = 'done'; card('The rain has stopped', `The wizard crossed the whole city with ${G.score} points. Your best is ${best}. You can keep going into endless rain.`, 'Keep going', true); } else begin(); });
 }
-function begin() { build(); Sound.music(G.lvl < 2 ? 'music-1.mp3' : ''); U.flash.value = .7; spawn(); G.time = 0; G.state = 'play'; hud(); say(title()); document.activeElement?.blur?.(); }
+function begin() { build(); Sound.music(G.lvl < 2 ? 'music-1.mp3' : G.lvl < 4 ? 'music-2.mp3' : ''); Sound.rain(!cfg().facade); U.flash.value = .7; spawn(); G.time = 0; G.state = 'play'; hud(); say(title()); hint = cfg().facade ? 'Open 16 windows or one full row. One of them hides magic.' : ''; document.activeElement?.blur?.(); }
 function save() { if (G.score > best) { best = G.score; try { localStorage.setItem('wizard-adventures.best', best); } catch (e) {} } }
 /* Pistelaskuri ZX Spectrumin 8x8-merkeillä ja väreillä */
 const ZX = { 0: '003C464A52623C00', 1: '0018280808083E00', 2: '003C42023C407E00', 3: '003C420C02423C00', 4: '00081828487E0800', 5: '007E407C02423C00', 6: '003C407C42423C00', 7: '007E020408101000', 8: '003C423C42423C00', 9: '003C42423E023C00',
@@ -275,7 +346,9 @@ const title = () => `<b>${G.lvl + 1}</b> ${cfg().name}`;
 function hud() {
   $('lvl').innerHTML = title(); zx();
   $('lives').innerHTML = [0, 1, 2].map(i => `<i class="${i < G.lives ? '' : 'off'}"></i>`).join(''); $('lives').setAttribute('aria-label', `${G.lives} lives`);
-  $('orbs').innerHTML = orbs.slice(0, total()).map((o, i) => `<i class="${i < found() ? 'got' : ''}"></i>`).join(''); $('orbs').setAttribute('aria-label', `${found()} of ${total()} crystal balls`);
+  $('orbs').classList.toggle('win', !!cfg().facade);
+  if (cfg().facade) { $('orbs').innerHTML = `<span><u>${opened.length}</u>/${NEED} <s>windows</s></span><span><u>${bestRow()}</u>/11 <s>row</s></span>`; $('orbs').setAttribute('aria-label', `${opened.length} of ${NEED} windows open, best row ${bestRow()} of 11`); }
+  else { $('orbs').innerHTML = orbs.slice(0, total()).map((o, i) => `<i class="${i < found() ? 'got' : ''}"></i>`).join(''); $('orbs').setAttribute('aria-label', `${found()} of ${total()} crystal balls`); }
   $('touch').classList.toggle('on', G.state === 'play' || G.state === 'dead' || G.state === 'win');
 }
 const KEYS = () => document.body.classList.contains('touch') ? 'Move with the arrows on the left and jump on the right. Tap jump again in the air to use your magic wings.' : 'Move with the arrow keys or A and D. Jump with space, and press it again in the air to use your magic wings. P pauses.';
@@ -318,11 +391,12 @@ function draw(dt) {
   lerpC(U.lo, c.lo, k); lerpC(U.hi, c.hi, k); lerpC(U.win, c.win, k); U.night.value += (c.night - U.night.value) * k;
   U.t.value += dt * (calm ? .35 : 1);
   U.flash.value *= Math.exp(-7 * dt); if (c.storm && G.state === 'play' && (bolt -= dt) < 0) { bolt = rnd(5, 11); U.flash.value = calm ? .12 : .5; Sound.thunder(); }
-  const cx = calm ? 0 : (P.x - G.cam) / G.W; U.shift.value += (cx - U.shift.value) * (1 - Math.exp(-2 * dt)); cam.position.x = G.cam + U.shift.value * .9; U.scroll.value = G.cam / G.W * .36; cam.position.y = .7; cam.lookAt(G.cam + U.shift.value * .25, 0, 0);
+  const cx = calm ? 0 : (P.x - G.cam) / G.W; U.shift.value += (cx - U.shift.value) * (1 - Math.exp(-2 * dt)); cam.position.x = G.cam + U.shift.value * .9; U.scroll.value = G.cam / G.W * .36; cam.position.y = .7; if (cfg().facade) { cam.position.set(G.cam, 0, cam.position.z); cam.rotation.set(0, 0, 0); U.fit.value.set(G.W / img.w, G.H / img.h, G.cam / img.w, img.y / img.h); } else cam.lookAt(G.cam + U.shift.value * .25, 0, 0);
   hemi.intensity = .62 - .12 * U.night.value; sun.intensity = .5 - .08 * U.night.value;
 
   for (const t of G.tiles) { const x = xOf(t), y = topOf(t), sh = t.broke > 0 && t.broke < 9 ? rnd(-.05, .05) : 0; t.mesh.position.set(x + sh, y - t.h / 2, -.1); t.trail.position.set(x, y - .1, -.8); if (t.born < 1) t.mesh.scale.set(t.w * t.born + .01, t.h * t.born + .01, t.w * .8); else if (t.mesh.scale.x !== t.w) t.mesh.scale.set(t.w, t.h, t.w * .8); }
   orbs.forEach((o, i) => { o.m.visible = !!o.t; if (o.t) seat(o); o.m.position.set(o.x, o.y, .15); o.ball.rotation.y = G.t * .7 + i; });
+  for (const w of wins) if (w.l) { const e = 1 - Math.pow(1 - w.a, 3); w.l.rotation.y = -e * 2; w.rr.rotation.y = e * 2; }
   cloud.g.visible = cloud.on;
   const M = G.H * .62, DW = G.W + 4; let moving = G.state !== 'pause';
   drips.forEach((d, i) => {
@@ -334,22 +408,22 @@ function draw(dt) {
   puffs.forEach((p, i) => { if (p.l > 0 && moving) { p.l -= dt; p.vy -= 13 * dt; p.x += p.vx * dt; p.y += p.vy * dt; } const s = p.l > 0 ? p.s * Math.min(1, p.l * 3) : 0; dummy.position.set(p.x || 0, p.y || 0, p.z || 0); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(s || 1e-5); dummy.updateMatrix(); puffM.setMatrixAt(i, dummy.matrix); });
   puffM.instanceMatrix.needsUpdate = true;
 
-  if (moving) hero.update(dt, { vx: P.vx, vy: P.on ? 0 : P.vy, ground: !!P.on, face: P.face, cheer: G.state === 'win' || G.state === 'done', menu: G.state === 'menu' });
+  if (moving) hero.update(dt, { vx: P.vx * 7.2 / Q.run, vy: P.on ? 0 : P.vy * 14.6 / Q.jump, ground: !!P.on, face: P.face, cheer: G.state === 'win' || G.state === 'done', menu: G.state === 'menu' });
   P.z += ((P.on || P.vy < 0 ? .25 : 1.35) - P.z) * (1 - Math.exp(-14 * dt)); // nousussa hahmo kaartaa ruutujen editse
   // Tason lopussa velho hajoaa pikseleiksi ja kohoaa höyrynä ilmaan; jo ennen sitä katto höyryää merkkinä maalista.
   const q = G.state === 'win' ? clamp((END - wait - .55) / 1.35, 0, 1) : 0; hero.fade(q);
   if (moving) {
     puffT -= dt;
     if (puffT < 0) {
-      if (G.state === 'win' && wait > .9 && wait < END - .3) { puffT = .03; puff(P.x + rnd(-.45, .45), P.y + rnd(.1, 1.2) + q * 1.4, ['#ffffff', '#efe6ff', '#cfa8ff'][Math.random() * 3 | 0], rnd(.8, 1.7), rnd(1, 1.8), 2.6); }
+      if (G.state === 'win' && hero.root.visible && wait > .9 && wait < END - .3) { puffT = .03; puff(P.x + rnd(-.45, .45), P.y + rnd(.1, 1.2) + q * 1.4, ['#ffffff', '#efe6ff', '#cfa8ff'][Math.random() * 3 | 0], rnd(.8, 1.7), rnd(1, 1.8), 2.6); }
       else if (G.state === 'play' && ready()) { puffT = .16; puff(rnd(right.x0 + .3, right.x1 - 2.2), right.y + .1, ['#ffffff', '#cfa8ff'][Math.random() * 2 | 0], rnd(.6, 1.1), rnd(1, 1.7), 1.2); }
       else puffT = .05;
     }
   }
   for (const p of steam) { p.m.visible = p.l > 0; if (p.l <= 0) continue; if (moving) { p.l -= dt; p.y += p.up * dt; p.x += (p.vx + Math.sin(p.ph + p.l * 3) * .5) * dt; } const k = clamp(p.l / p.max, 0, 1); p.m.position.set(p.x, p.y, 1.2); p.m.scale.setScalar(p.size * (1.9 - k)); p.m.material.opacity = p.a * Math.min(1, (1 - k) * 6) * k; }
-  if (q > 0) { hero.root.scale.set(SIZE * (1 - q * .3), SIZE * (1 + q * .7), SIZE * (1 - q * .3)); hero.root.position.set(P.x + Math.sin(q * 7) * .12 * q, P.y + q * q * 1.9, P.z); }
+  if (q > 0) { hero.root.scale.set(SIZE * Q.k * (1 - q * .3), SIZE * Q.k * (1 + q * .7), SIZE * Q.k * (1 - q * .3)); hero.root.position.set(P.x + Math.sin(q * 7) * .12 * q, P.y + q * q * 1.9, P.z); }
   else hero.root.position.set(P.x, P.y, P.z);
-  shadow.visible = !!P.on && hero.root.visible && q < .05; shadow.position.set(P.x, P.y + .015, P.z);
+  shadow.visible = !!P.on && hero.root.visible && q < .05; shadow.position.set(P.x, P.y + .015, P.z); shadow.scale.setScalar(Q.k);
   renderer.render(scene, cam);
 }
 let last = 0, acc = 0;
@@ -357,7 +431,7 @@ function tick(dt) {
   if (G.state !== 'pause') { acc += dt; while (acc >= 1 / 120) { step(1 / 120); acc -= 1 / 120; } }
   if (next && G.state !== 'pause' && (wait -= dt) <= 0) { const f = next; next = null; f(); }
   if (shown !== G.score) { shown = shown > G.score ? G.score : Math.min(G.score, shown + 5); zx(); }
-  if (sayT > 0 && (sayT -= dt) <= 0) $('say').classList.remove('on');
+  if (sayT > 0 && (sayT -= dt) <= 0) { $('say').classList.remove('on'); if (hint && G.state === 'play') { say(hint, 4); hint = ''; } }
 }
 function loop(now) { requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; tick(dt); draw(dt); }
 
@@ -366,6 +440,6 @@ card('Wizard Adventures', $('txt').textContent, 'Play', false); if (best) $('key
 window.claude?.hot?.snapshot?.(() => ({ lvl: G.lvl, score: G.score, lives: G.lives, on: G.state !== 'menu' }));
 const wake = d => { if (d && d.on && d.lives > 0) { G.lvl = d.lvl; G.score = d.score; G.lives = d.lives; build(); spawn(); G.state = 'pause'; card('Paused', 'The game was updated. Carry on from the same level.', 'Continue', true); } };
 window.claude?.hot?.ready ? window.claude.hot.ready(wake) : wake(window.claude?.hot?.data);
-window.wizardGame = { G, P, In, tick, draw, jump, cam, xOf, topOf, press, LEVELS, orbs, get right() { return right; } };
+window.wizardGame = { phx: phoenix.root, G, P, In, tick, draw, jump, cam, xOf, topOf, press, LEVELS, orbs, wins, Q, wx, wy, get opened() { return opened; }, get magic() { return magic; }, set magic(v) { magic = v; }, get right() { return right; } };
 requestAnimationFrame(loop);
 }

@@ -1,6 +1,6 @@
 // Kaikki äänet syntetisoidaan: sateen kohina, soinnut ja askeleet, jotka soittavat melodiaa.
 const Sound = (() => {
-  let ac, out, noise, on = true, step = 0, chord = 0, timer, tune = null, want = false;
+  let ac, out, noise, on = true, step = 0, chord = 0, timer, tune = null, want = false, rainG; const tunes = {};
   const play = () => { if (tune && want && on) tune.play().catch(() => {}); else if (tune) tune.pause(); };
   const scale = [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3, 784, 880], mel = [0, 2, 4, 3, 5, 4, 7, 5, 6, 4, 8, 7, 5, 3, 4, 2];
   function start() {
@@ -9,7 +9,7 @@ const Sound = (() => {
     out = ac.createGain(); out.gain.value = on ? .8 : 0; out.connect(ac.destination);
     const b = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < .004 ? 1.6 : .5);
-    const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); noise = n.buffer = b; n.loop = true; f.type = 'lowpass'; f.frequency.value = 1500; g.gain.value = .055;
+    const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); noise = n.buffer = b; n.loop = true; f.type = 'lowpass'; f.frequency.value = 1500; g.gain.value = .055; rainG = g;
     n.connect(f).connect(g).connect(out); n.start();
     pad(); timer = setInterval(pad, 6000);
   }
@@ -23,7 +23,10 @@ const Sound = (() => {
     [[130.8, 196, 329.6], [110, 164.8, 261.6], [87.3, 174.6, 220], [98, 146.8, 246.9]][chord++ % 4].forEach(f => { tone(f, 7, .035, 'triangle', 0, 0, 2); tone(f * 1.004, 7, .02, 'sine', 0, 0, 2.4); }); }
   return {
     start, get on() { return on; }, toggle() { on = !on; if (out) out.gain.value = on ? .8 : 0; play(); return on; },
-    music(src) { want = !!src; if (src && !tune) { tune = new Audio(src); tune.loop = true; tune.volume = .5; } play(); },
+    music(src) { want = !!src; const next = src ? tunes[src] || (tunes[src] = Object.assign(new Audio(src), { loop: true, volume: .5 })) : null; if (tune && tune !== next) tune.pause(); tune = next || tune; play(); },
+    rain(v) { if (rainG) rainG.gain.value = v ? .055 : .008; },
+    window(n) { const f = scale[n % 5]; tone(150, .07, .1, 'square', 90); tone(f * 2, .7, .09, 'triangle', 0, .05); tone(f * 3, .5, .05, 'sine', 0, .12); },
+    phoenix() { [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => tone(392 * 2 ** (s / 12), 1.1, .09, 'triangle', 0, i * .08)); tone(900, 1.1, .1, 'sawtooth', 2100, .55, .05); },
     sleep(v) { if (ac) v ? ac.suspend() : ac.resume(); if (v && tune) tune.pause(); else play(); },
     jump() { tone(300, .16, .09, 'triangle', 620); }, flap() { tone(520, .2, .07, 'triangle', 1100); tone(90, .16, .05, 'square', 140); },
     land() { if (want) { tone(170, .09, .09, 'sine', 80); return; } const f = scale[mel[step++ % mel.length]]; tone(f, .8, .13); tone(f * 2, .4, .035); },

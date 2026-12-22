@@ -115,5 +115,5 @@ const Hero = (() => {
     root.traverse(o => { const m = o.material; if (!m || seen.has(m)) return; seen.add(m); m.onBeforeCompile = s => { s.uniforms.gone = gone; s.fragmentShader = 'uniform float gone;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(gone>0.&&fract(sin(dot(floor(gl_FragCoord.xy/4.),vec2(12.99,78.23)))*43758.5)<gone*1.05)discard;'); }; });
     return { root, fade: v => { gone.value = v; }, update, landed: () => { land = .85; }, flap: () => { wing = 1; } };
   }
-  return { create };
+  return { create, toon, part };
 })();
