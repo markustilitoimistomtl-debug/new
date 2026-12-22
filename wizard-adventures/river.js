@@ -17,6 +17,10 @@ const River = (() => {
     for (let x = 0; x < W; x++) { const s = shore(x) | 0; P(x, 112 + (x * 7 % 3), 1, 6, '#3f7d3f'); P(x, 115 + (x * 5 % 3), 1, s - 115, '#69a34c'); P(x, 119 + (x * 11 % 4), 1, s - 119, x * 13 % 5 ? '#c9ae7a' : '#b3965f'); P(x, s - 1, 1, 1, '#8a7148'); P(x, s, 1, H - s, '#4f9fc0'); k.fillStyle = '#fff'; k.fillRect(x, s, 1, H - s); }
     for (let i = 0; i < 80; i++) { const x = R() * W, w = 2 + R() * 6 | 0, y = shore(x) - 3 - R() * 3; P(x, y, w, 2, '#8d9298'); P(x, y - 1, w - 1, 1, '#c3c7c8'); }
     for (let i = 0; i < 420; i++) { const y = 130 + R() * 120, w = 3 + (y - 126) * .16 * R(); P(R() * W, y, w, 1, R() < .5 ? '#ffffff' : '#1f6f9c'); }
+    // Pikselikaislikko rantaviivan päälle: tuppaita ja harvempia kohtia, latvat vedenpinnan yläpuolella
+    for (let x = 0; x < W; x++) { const n = .5 + .5 * Math.sin(x * .07 + 1) * Math.sin(x * .023) + .3 * Math.sin(x * .31); if (R() > .2 + n * .65) continue; const y0 = (shore(x) | 0) + 1 + (R() * 5 | 0), h = 5 + (R() * 8 * (.5 + n * .6) | 0), lean = R() < .5 ? -1 : 1, c = ['#3f7d3f', '#5b8f3c', '#8aa84a', '#b7a85a'][R() * 4 | 0];
+      for (let i = 0; i < h; i++) { const px = x + (i > h * .65 ? lean : 0), py = y0 - i; P(px, py, 1, 1, i < 2 ? '#2c5a3a' : i > h - 3 ? '#c3cf72' : c); k.fillStyle = '#000'; k.fillRect(px, py, 1, 1); } if (R() < .07) { P(x + lean, y0 - h - 2, 1, 3, '#7a4a28'); k.fillRect(x + lean, y0 - h - 2, 1, 3); }
+      if (R() < .5) { P(x, y0 + 1, 1, 1 + R() * 2 | 0, '#8fd6d8'); k.fillStyle = '#777'; k.fillRect(x, y0 + 1, 1, 2); } }
     const wrap = t => { t.wrapS = T.MirroredRepeatWrapping; return t; };
     return { city: wrap(pixelTex(c)), mask: wrap(pixelTex(m)) };
   }
