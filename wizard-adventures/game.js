@@ -47,6 +47,21 @@ const trailG = new T.PlaneGeometry(1, 1).translate(0, .5, 0);
 const shadow = new T.Mesh(new T.CircleGeometry(.5, 24).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#0a0d16', transparent: true, opacity: .4, depthWrite: false }));
 world.add(shadow);
 
+/* Kristallipallot: neljä joka tasolla, halkaisija noin puolet ruudusta. Ovi aukeaa, kun kaikki on kerätty. */
+const NO = 4, orbs = [], ballG = new T.SphereGeometry(.3, 26, 20), baseG = new T.CylinderGeometry(.13, .21, .13, 20);
+const ballM = new T.MeshPhongMaterial({ shininess: 140, specular: '#ffffff', emissive: '#5a1fa8', emissiveIntensity: .55, map: canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#a45cf0'; g.fillRect(0, 0, w, h); for (let i = 0; i < 26; i++) { const x = rnd(0, w), y = rnd(8, h - 8), r = rnd(5, 17), q = g.createRadialGradient(x, y, 0, x, y, r), c = ['255,190,250', '120,70,220', '235,215,255'][i % 3]; q.addColorStop(0, `rgba(${c},.8)`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); } }) });
+const baseM = new T.MeshLambertMaterial({ color: '#f7b52c' }), shineM = new T.MeshBasicMaterial({ color: '#ffffff' });
+const auraM = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvasTex(64, 64, g => { const q = g.createRadialGradient(32, 32, 8, 32, 32, 32); q.addColorStop(0, 'rgba(225,180,255,.8)'); q.addColorStop(1, 'rgba(225,180,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }) });
+for (let i = 0; i < NO; i++) {
+  const m = new T.Group(), ball = new T.Mesh(ballG, ballM), base = new T.Mesh(baseG, baseM), shine = new T.Mesh(ballG, shineM), aura = new T.Mesh(new T.PlaneGeometry(1.5, 1.5), auraM);
+  base.position.y = -.33; shine.scale.set(.2, .26, .1); shine.position.set(-.11, .13, .24); aura.position.z = -.3; m.add(aura, ball, base, shine); world.add(m); orbs.push({ m, ball, x: 0, y: 0, got: false });
+}
+const found = () => orbs.filter(o => o.got).length;
+function placeOrbs(keep) { // yksi pallo kuhunkin neljännekseen, korkeus vaihtelee
+  const a = left.x1 + .7, w = (right.x0 - .7 - a) / NO, up = Math.random() < .5;
+  orbs.forEach((o, i) => { o.x = a + w * (i + rnd(.3, .7)); o.y = left.y + ((i % 2 === 0) === up ? rnd(2, 3.6) : rnd(-2.2, .4)); if (!keep) o.got = false; });
+}
+
 /* Tila */
 const G = { W: 30, H: 17, state: 'menu', lvl: 0, lives: 3, score: 0, time: 0, t: 0, prog: 0, tiles: [], lanes: [] };
 const P = { x: 0, y: 0, vx: 0, vy: 0, on: null, face: 1, coy: 0, buf: 0, air: 1, z: .2 };
@@ -77,7 +92,7 @@ function dress(t) { // arvo ruudulle tyyppi ja lisukkeet
   t.mesh.material = MATS[t.kind]; t.mesh.scale.set(t.w, t.h, t.w * .8); t.mesh.visible = t.trail.visible = true;
   t.trail.scale.set(t.w * .92, rnd(1.4, 3.4), 1);
 }
-function build() {
+function build(keep) {
   for (const t of G.tiles) world.remove(t.mesh, t.trail);
   for (const d of deco) world.remove(d);
   deco = []; G.tiles = []; G.lanes = [];
@@ -94,6 +109,7 @@ function build() {
       world.add(t.mesh, t.trail); dress(t); L.list.push(t); G.tiles.push(t);
     }
   }
+  placeOrbs(keep);
   drips.length = 0;
   for (let i = 0; i < ND; i++) { drips.push({ x: rnd(-W / 2 - 2, W / 2 + 2), y: rnd(-H * .65, H * .65), z: rnd(-5, -1.6), s: [.1, .14, .2, .28][Math.random() * 4 | 0], len: rnd(.6, 3), v: 0, goal: 0, wait: rnd(0, 3), base: rnd(.35, 1.1) }); dripM.setColorAt(i, tint.set(['#ffffff', '#ffffff', '#0d1118', '#aebccd', '#0d1118', RAINBOW[i % 5]][Math.random() * 6 | 0])); }
   dripM.instanceColor.needsUpdate = true;
@@ -132,7 +148,7 @@ function resize() {
   const a = w / h, W = clamp(17 * a, 15, 36), H = W / a, big = Math.abs(W - G.W) > .5 || Math.abs(H - G.H) > .5;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, w > 1500 ? 1.5 : 2)); renderer.setSize(w, h, false);
   U.res.value.set(w, h); G.W = W; G.H = H; cam.aspect = a; cam.position.z = H / 2 / Math.tan(15 * Math.PI / 180); cam.updateProjectionMatrix();
-  if (big || !left) { build(); if (G.state !== 'menu' || !P.on) spawn(); }
+  if (big || !left) { build(!!left); if (G.state !== 'menu' || !P.on) spawn(); }
 }
 function spawn() { Object.assign(P, { x: (Math.max(left.x0, -G.W / 2) + left.x1) / 2, y: left.y, vx: 0, vy: 0, on: left, face: 1, air: 1, buf: 0 }); hero.root.scale.setScalar(SIZE); hero.root.visible = true; G.prog = 0; }
 
@@ -177,12 +193,15 @@ function step(dt) {
   }
   P.x = clamp(P.x, -G.W / 2 + .5, G.W / 2 - .5); if (P.y > H / 2 - 1.2) { P.y = H / 2 - 1.2; P.vy = Math.min(P.vy, 0); }
   const a = left.x1, b = right.x0; G.prog = Math.max(G.prog, clamp((P.x - a) / (b - a), 0, 1));
-  if (P.on === right) win();
+  for (const o of orbs) if (!o.got && Math.abs(P.x - o.x) < .8 && Math.abs(P.y + .85 - o.y) < 1.2) {
+    o.got = true; G.score += 100; Sound.orb(found()); burst(o.x, o.y, 22, ['#c98bff', '#ffd6ff', '#ffffff', '#f7b52c'], 5); hud(); if (found() === NO) { say('The door is open!', 1.5); Sound.door(); }
+  }
+  if (P.on === right && found() === NO) win();
   else if (P.y < -H / 2 - 1.6) die();
 }
 function touch(o, y) {
   P.y = y; P.on = o; P.air = 1; hero.landed(); burst(P.x, y, 7, WET, 2.4);
-  if (!o.L) { P.vy = 0; return; }
+  if (!o.L) { P.vy = 0; if (o === right && found() < NO) say(NO - found() === 1 ? '1 crystal ball to go' : `${NO - found()} crystal balls to go`, 1.6); return; }
   if (!o.used) { o.used = true; G.score += 10; }
   if (o.kind === 'spring') { P.on = null; P.vy = 19.5; P.boost = 1; o.dip = .4; Sound.spring(); burst(P.x, y, 16, RAINBOW, 5); return; }
   P.vy = 0; Sound.land(); if (o.kind === 'crack' && !o.broke) o.broke = 1.1;
@@ -203,22 +222,22 @@ function win() {
 }
 function begin() { build(); spawn(); G.time = 0; G.state = 'play'; hud(); say(title()); document.activeElement?.blur?.(); }
 function save() { if (G.score > best) { best = G.score; try { localStorage.setItem('wizard-adventures.best', best); } catch (e) {} } }
-/* Pistelaskuri ZX Spectrumin 8x8-merkeillä ja sateenkaariraidoilla */
+/* Pistelaskuri ZX Spectrumin 8x8-merkeillä ja väreillä */
 const ZX = { 0: '003C464A52623C00', 1: '0018280808083E00', 2: '003C42023C407E00', 3: '003C420C02423C00', 4: '00081828487E0800', 5: '007E407C02423C00', 6: '003C407C42423C00', 7: '007E020408101000', 8: '003C423C42423C00', 9: '003C42423E023C00',
   S: '003C403C02423C00', C: '003C424040423C00', O: '003C424242423C00', R: '007C42427C444200', E: '007E407C40407E00', H: '0042427E42424200', I: '003E080808083E00' };
 let shown = 0;
 function zx() {
-  const c = $('score'), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 176, 22);
+  const c = $('score'), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 108, 22);
   const put = (s, x, y, ink) => { g.fillStyle = ink; [...s].forEach((ch, i) => { const b = ZX[ch]; if (b) for (let r = 0; r < 8; r++) { const v = parseInt(b.substr(r * 2, 2), 16); for (let k = 0; k < 8; k++) if (v >> 7 - k & 1) g.fillRect(x + i * 8 + k, y + r, 1, 1); } }); };
   const n = v => String(Math.min(999999, v | 0)).padStart(6, '0');
   put('SCORE', 6, 2, '#00ffff'); put(n(shown), 54, 2, shown < G.score ? '#ffff00' : '#ffffff'); put('HI', 30, 12, '#ff00ff'); put(n(Math.max(best, shown)), 54, 12, '#00ff00');
-  ['#ff0000', '#ffff00', '#00ff00', '#00ffff'].forEach((k, i) => { g.fillStyle = k; for (let y = 0; y < 22; y++) g.fillRect(132 + i * 8 + (21 - y >> 1), y, 8, 1); });
   c.setAttribute('aria-label', `Score ${G.score}, best ${Math.max(best, G.score)}`);
 }
 const title = () => `<b>${G.lvl + 1}</b> ${cfg().name}`;
 function hud() {
   $('lvl').innerHTML = title(); zx();
   $('lives').innerHTML = [0, 1, 2].map(i => `<i class="${i < G.lives ? '' : 'off'}"></i>`).join(''); $('lives').setAttribute('aria-label', `${G.lives} lives`);
+  $('orbs').innerHTML = orbs.map((o, i) => `<i class="${i < found() ? 'got' : ''}"></i>`).join(''); $('orbs').setAttribute('aria-label', `${found()} of ${NO} crystal balls`);
   $('touch').classList.toggle('on', G.state === 'play' || G.state === 'dead' || G.state === 'win');
 }
 const KEYS = () => document.body.classList.contains('touch') ? 'Move with the arrows on the left and jump on the right. Tap jump again in the air to use your magic wings.' : 'Move with the arrow keys or A and D. Jump with space, and press it again in the air to use your magic wings. P pauses.';
@@ -259,12 +278,13 @@ function draw(dt) {
   const c = cfg(), k = first ? 1 : 1 - Math.exp(-1.6 * dt); first = false;
   lerpC(U.lo, c.lo, k); lerpC(U.hi, c.hi, k); lerpC(U.win, c.win, k); U.night.value += (c.night - U.night.value) * k;
   U.t.value += dt * (calm ? .35 : 1);
-  const open = G.state === 'win' ? 2 : 1.05 + Math.sin(G.t * .9) * .06; portal.leaf.rotation.y += (-open - portal.leaf.rotation.y) * (1 - Math.exp(-6 * dt)); // ovi on raollaan ja aukeaa perillä
+  const open = G.state === 'win' ? 2 : found() === NO ? 1.15 + Math.sin(G.t * .9) * .06 : .04; portal.leaf.rotation.y += (-open - portal.leaf.rotation.y) * (1 - Math.exp(-6 * dt)); // kiinni, kunnes kristallipallot on kerätty
   U.flash.value *= Math.exp(-7 * dt); if (c.storm && G.state === 'play' && (bolt -= dt) < 0) { bolt = rnd(5, 11); U.flash.value = calm ? .12 : .5; Sound.thunder(); }
   const cx = calm ? 0 : P.x / G.W; U.shift.value += (cx - U.shift.value) * (1 - Math.exp(-2 * dt)); cam.position.x = U.shift.value * .9; cam.position.y = .7; cam.lookAt(U.shift.value * .25, 0, 0);
   hemi.intensity = .62 - .12 * U.night.value; sun.intensity = .5 - .08 * U.night.value;
 
   for (const t of G.tiles) { const x = xOf(t), y = topOf(t), sh = t.broke > 0 && t.broke < 9 ? rnd(-.05, .05) : 0; t.mesh.position.set(x + sh, y - t.h / 2, -.1); t.trail.position.set(x, y - .1, -.8); }
+  orbs.forEach((o, i) => { o.m.visible = !o.got; o.m.position.set(o.x, o.y + Math.sin(G.t * 1.8 + i * 1.6) * .1, .95); o.ball.rotation.y = G.t * .7 + i; });
   const M = G.H * .62; let moving = G.state !== 'pause';
   drips.forEach((d, i) => {
     if (moving) { rhythm(d, d.base, .7, dt); d.y -= d.v * dt; if (d.y < -M) { d.y = M; d.x = rnd(-G.W / 2 - 2, G.W / 2 + 2); } }
@@ -296,6 +316,6 @@ card('Wizard Adventures', $('txt').textContent, 'Play', false); if (best) $('key
 window.claude?.hot?.snapshot?.(() => ({ lvl: G.lvl, score: G.score, lives: G.lives, on: G.state !== 'menu' }));
 const wake = d => { if (d && d.on && d.lives > 0) { G.lvl = d.lvl; G.score = d.score; G.lives = d.lives; build(); spawn(); G.state = 'pause'; card('Paused', 'The game was updated. Carry on from the same level.', 'Continue', true); } };
 window.claude?.hot?.ready ? window.claude.hot.ready(wake) : wake(window.claude?.hot?.data);
-window.wizardGame = { G, P, In, tick, draw, jump, cam, xOf, topOf, press, LEVELS, get right() { return right; } };
+window.wizardGame = { G, P, In, tick, draw, jump, cam, xOf, topOf, press, LEVELS, orbs, get right() { return right; } };
 requestAnimationFrame(loop);
 }
