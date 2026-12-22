@@ -5,14 +5,16 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* Tasot. v = valumisnopeus, w = ruudun leveys, gap = pystyväli, stop = pysähdyksen todennäköisyys,
    crack/spring = erikoisruutujen osuus, sway = sivuttaisliike. scroll = vierivä rata, facade = talon ikkunalaudat. lo/hi/win = kuvan varjot, valot ja ikkunat. */
 const LEVELS = [
-  { name: 'Morning rain',   v: 1.25, w: 1.2,  gap: 4.0, stop: .6,  crack: 0,   spring: .05, sway: 0,   lo: '#59606e', hi: '#eef0f6', win: '#fff1d8', night: 0 },
-  { name: 'Misty forest',v: 1.45, w: 1.17, gap: 4.1, stop: .55, crack: 0,   spring: .12, sway: 0,   scroll: 1, orbs: 6, bg: 'forest', lo: '#4d6677', hi: '#dff0f5', win: '#ffe6b8', night: .15 },
-  { name: 'Sixteen windows', facade: 1, orbs: 0, bg: 'house',v: 1.6,  w: 1.14, gap: 4.2, stop: .5,  crack: .25, spring: .1,  sway: 0,   lo: '#5d5570', hi: '#f7dfe6', win: '#ffd9a0', night: .3 },
-  { name: 'Crosswind',  v: 1.7,  w: 1.12, gap: 4.2, stop: .45, crack: .15, spring: .12, sway: .9,  lo: '#3d5470', hi: '#c9d6f2', win: '#ffd08a', night: .6 },
-  { name: 'Rainy street', facade: 1, scroll: 1, orbs: 6, bg: 'row', v: 1.9, w: 1.1, gap: 4.3, stop: .42, crack: 0, spring: 0, sway: 0, lo: '#43366e', hi: '#d2b6ea', win: '#ff9ccb', night: 0 },
+  { music: 'music-1.mp3', name: 'Morning rain',   v: 1.25, w: 1.2,  gap: 4.0, stop: .6,  crack: 0,   spring: .05, sway: 0,   lo: '#59606e', hi: '#eef0f6', win: '#fff1d8', night: 0 },
+  { music: 'music-1.mp3', name: 'Misty forest',v: 1.45, w: 1.17, gap: 4.1, stop: .55, crack: 0,   spring: .12, sway: 0,   scroll: 1, orbs: 6, bg: 'forest', lo: '#4d6677', hi: '#dff0f5', win: '#ffe6b8', night: .15 },
+  { music: 'music-2.mp3', name: 'Sixteen windows', facade: 1, orbs: 0, bg: 'house',v: 1.6,  w: 1.14, gap: 4.2, stop: .5,  crack: .25, spring: .1,  sway: 0,   lo: '#5d5570', hi: '#f7dfe6', win: '#ffd9a0', night: .3 },
+  { music: 'music-3.mp3', name: 'Rainy street', facade: 1, scroll: 1, orbs: 6, bg: 'row', v: 1.9, w: 1.1, gap: 4.3, stop: .42, crack: 0, spring: 0, sway: 0, lo: '#43366e', hi: '#d2b6ea', win: '#ff9ccb', night: 0 },
+  { music: 'music-2.mp3', name: 'Crosswind',  v: 1.7,  w: 1.12, gap: 4.2, stop: .45, crack: .15, spring: .12, sway: .9,  lo: '#3d5470', hi: '#c9d6f2', win: '#ffd08a', night: .6 },
   { name: 'Thunderstorm',    v: 2.1,  w: 1.08,  gap: 4.3, stop: .4,  crack: .32, spring: .15, sway: .8,  lo: '#28405a', hi: '#a9c4dc', win: '#ffe2a0', night: 1, storm: 1 }
 ];
 const levelAt = i => i < LEVELS.length ? LEVELS[i] : { ...LEVELS[i % LEVELS.length], v: 2.1 + (i - 5) * .12, w: 1.08, crack: .34, sway: .8 };
+
+const limit = () => Math.max(60, 180 - 10 * G.lvl); // aikaraja sekunteina: 3 min, sitten 10 s vähemmän joka tasolla
 
 /* Näyttämö */
 let renderer;
@@ -75,7 +77,7 @@ const seat = o => { o.x = xOf(o.t); o.y = topOf(o.t) + .39; };
 
 /* Tila */
 const G = { W: 30, H: 17, state: 'menu', lvl: 0, lives: 3, score: 0, time: 0, t: 0, cam: 0, camV: 0, roll: false, ext: 0, tiles: [], lanes: [] };
-const P = { x: 0, y: 0, vx: 0, vy: 0, on: null, face: 1, coy: 0, buf: 0, air: 1, z: .2 };
+const P = { x: 0, y: 0, vx: 0, vy: 0, on: null, dizzy: 0, from: 0, face: 1, coy: 0, buf: 0, air: 1, z: .2 };
 const In = { l: 0, r: 0, j: 0 };
 let left, right, deco = [], best = 0;
 try { best = +localStorage.getItem('wizard-adventures.best') || 0; } catch (e) {}
@@ -281,7 +283,7 @@ function spawn() {
   if (cfg().facade && cfg().scroll) x = Math.max(wx(HS.start), G.cam - G.W * .3);
   else if (cfg().facade) { x = wx(HS.start); G.cam = -Math.max(0, (img.w - G.W) / 2); }
   else if (G.cam > 1) { on = cloud; x = G.cam - G.W * .12; Object.assign(cloud, { on: true, x0: x - 1.2, x1: x + 1.2, y: G.H * .12 }); cloud.g.position.set(x, cloud.y, .1); }
-  Object.assign(P, { x, y: on.y, vx: 0, vy: 0, on, face: 1, air: 1, buf: 0, boost: 0 }); hero.root.scale.setScalar(SIZE * Q.k); hero.root.visible = true;
+  Object.assign(P, { x, y: on.y, vx: 0, vy: 0, on, face: 1, air: 1, buf: 0, boost: 0, dizzy: 0, from: 0 }); hero.root.scale.setScalar(SIZE * Q.k); hero.root.visible = true;
 }
 
 /* Yhden askeleen simulointi */
@@ -306,12 +308,16 @@ function step(dt) {
   if (G.state === 'fly') flying(dt);
   if (G.state !== 'play') return;
   G.time += dt; scroll(dt);
-  const ax = In.r - In.l, k = P.on ? 14 : 8; P.vx += (ax * Q.run - P.vx) * (1 - Math.exp(-k * dt)); if (ax) P.face = ax;
+  if (Math.ceil(limit() - G.time) !== secs) { zx(); if (secs <= 10 && secs > 0) Sound.tick(); }
+  if (G.time >= limit()) { die('time'); return; }
+  P.dizzy = Math.max(0, P.dizzy - dt);
+  const flip = P.dizzy > 0 && !P.on ? -1 : 1, ax = (In.r - In.l) * flip, k = P.on ? 14 : 8; // pökertynyt velho hyppää päinvastaiseen suuntaan
+  P.vx += (ax * Q.run - P.vx) * (1 - Math.exp(-k * dt)); if (ax) P.face = ax;
   P.buf -= dt; P.coy = P.on ? .11 : P.coy - dt;
   if (P.on && P.on.L) { const nx = xOf(P.on); P.x += nx - (P.on.px ?? nx); }
   for (const t of G.tiles) t.px = xOf(t);
   if (P.buf > 0) {
-    if (P.coy > 0) { P.vy = Q.jump; P.on = null; P.coy = P.buf = 0; Sound.jump(); burst(P.x, P.y, 6, WET, 2.5); }
+    if (P.coy > 0) { P.vy = Q.jump; P.on = null; if (P.dizzy > 0) P.vx = -P.vx; P.coy = P.buf = 0; Sound.jump(); burst(P.x, P.y, 6, WET, 2.5); }
     else if (P.air > 0) { P.vy = Q.jump * .88; P.air = 0; P.buf = 0; hero.flap(); Sound.flap(); burst(P.x, P.y + .6, 10, RAINBOW, 3); }
   }
   if (!In.j && P.vy > 6 * Q.f && !P.boost) P.vy -= 40 * Q.f * dt; // lyhyt painallus = matala hyppy
@@ -340,7 +346,10 @@ function step(dt) {
 }
 function touch(o, y) {
   P.y = y; P.on = o; P.air = 1; hero.landed(); burst(P.x, y, 7, WET, 2.4);
-  if (o.sill) { P.vy = 0; if (!openWindow(o)) Sound.land(); return; }
+  if (cfg().facade && !o.sill) { // katu: seuraus riippuu kerroksesta, josta velho putosi
+    const n = P.from; P.from = 0; P.vy = 0; if (n > 2) die('fall'); else if (n > 0) { P.dizzy = 10; Sound.dizzy(); say('Dizzy! Jumps go the wrong way', 2); } return;
+  }
+  if (o.sill) { P.from = 6 - o.r; P.vy = 0; if (!openWindow(o)) Sound.land(); return; }
   if (!o.L) { P.vy = 0; return; }
   if (!o.used) { o.used = true; G.score += 10; }
   if (o.kind === 'spring') { P.on = null; P.vy = 19.5; P.boost = 1; o.dip = .4; Sound.spring(); burst(P.x, y, 16, RAINBOW, 5); return; }
@@ -351,28 +360,29 @@ function touch(o, y) {
 const END = 3; let hint = '', wait = 0, next = null, sayT = 0;
 const later = (s, f) => { wait = s; next = f; };
 function say(s, d = 1.7) { $('say').firstElementChild.innerHTML = s; $('say').classList.add('on'); $('say').classList.toggle('hint', s.length > 30); sayT = d; }
-function die() {
-  G.lives--; hud(); Sound.fall(); burst(P.x, -G.H / 2 + .2, 34, WET.concat('#ffc21f'), 9); hero.root.visible = false; G.state = 'dead';
-  later(1, () => { if (G.lives > 0) { spawn(); G.state = 'play'; } else { G.state = 'over'; Sound.over(); save(); card('Washed away', `You reached level ${G.lvl + 1} with ${G.score} points. Your best is ${best}.`, 'Retry level', true); } });
+function die(why) {
+  G.lives--; hud(); Sound.fall(); burst(P.x, Math.max(P.y, -G.H / 2 + .2), 34, WET.concat('#ffc21f'), 9); P.dizzy = 0; if (why === 'time') say("Time's up!", 1.6); hero.root.visible = false; G.state = 'dead';
+  later(1, () => { if (G.lives > 0) { if (why === 'time') begin(); else { spawn(); G.state = 'play'; hud(); } } else { G.state = 'over'; Sound.over(); save(); card(why === 'time' ? "Time's up" : why === 'fall' ? 'A long way down' : 'Washed away', `You reached level ${G.lvl + 1} with ${G.score} points. Your best is ${best}.`, 'Retry level', true); } });
 }
 function win(how) {
-  // Vierivä rata palkitsee pituudesta, muut tasot nopeudesta.
-  const bonus = how ? { row: 800, all: 600, phoenix: 1000, balls: 1200 }[how] + Math.max(0, Math.round(300 - G.time * 3)) : cfg().scroll ? Math.round(len() * 400) : Math.max(0, Math.round(300 - G.time * 6)); G.score += 200 + bonus; G.state = 'win'; P.vx = 0; hud(); save(); Sound.win();
+  // Läpäisytapa tai radan pituus antaa bonuksen, ja jokainen jäljellä oleva sekunti kaksi pistettä.
+  const bonus = (how ? { row: 800, all: 600, phoenix: 1000, balls: 1200 }[how] : cfg().scroll ? Math.round(len() * 400) : 0) + 2 * Math.floor(Math.max(0, limit() - G.time)); G.score += 200 + bonus; G.state = 'win'; P.vx = 0; hud(); save(); Sound.win();
   if (how !== 'phoenix') Sound.steam();
-  say(how ? { row: 'Full row!', all: 'Sixteen windows!', phoenix: 'Phoenix flight!', balls: 'All six crystal balls!' }[how] : cfg().scroll ? `Trail bonus ${bonus}` : 'Made it!', 1.9);
+  say(how ? { row: 'Full row!', all: 'Sixteen windows!', phoenix: 'Phoenix flight!', balls: 'All six crystal balls!' }[how] : cfg().scroll ? `Trail bonus ${Math.round(len() * 400)}` : 'Made it!', 1.9);
   hint = ''; later(END, () => { G.lvl++; if (G.lvl === LEVELS.length) { G.state = 'done'; card('The rain has stopped', `The wizard crossed the whole city with ${G.score} points. Your best is ${best}. You can keep going into endless rain.`, 'Keep going', true); } else begin(); });
 }
-function begin() { build(); Sound.music(G.lvl < 2 ? 'music-1.mp3' : G.lvl < 4 ? 'music-2.mp3' : G.lvl < 5 ? 'music-3.mp3' : ''); Sound.rain(cfg().bg !== 'house'); U.flash.value = .7; spawn(); G.time = 0; G.state = 'play'; hud(); say(title()); hint = cfg().facade && cfg().scroll ? 'Find 6 crystal balls, open 11 windows on one row, or wake the phoenix.' : cfg().facade ? 'Open 16 windows or one full row. One of them hides magic.' : ''; document.activeElement?.blur?.(); }
+function begin() { build(); Sound.music(cfg().music || ''); Sound.rain(cfg().bg !== 'house'); U.flash.value = .7; spawn(); G.time = 0; P.dizzy = 0; G.state = 'play'; hud(); say(title()); hint = cfg().facade && cfg().scroll ? 'Find 6 crystal balls, open 11 windows on one row, or wake the phoenix.' : cfg().facade ? 'Open 16 windows or one full row. One of them hides magic. Mind the fall!' : ''; document.activeElement?.blur?.(); }
 function save() { if (G.score > best) { best = G.score; try { localStorage.setItem('wizard-adventures.best', best); } catch (e) {} } }
 /* Pistelaskuri ZX Spectrumin 8x8-merkeillä ja väreillä */
 const ZX = { 0: '003C464A52623C00', 1: '0018280808083E00', 2: '003C42023C407E00', 3: '003C420C02423C00', 4: '00081828487E0800', 5: '007E407C02423C00', 6: '003C407C42423C00', 7: '007E020408101000', 8: '003C423C42423C00', 9: '003C42423E023C00',
-  S: '003C403C02423C00', C: '003C424040423C00', O: '003C424242423C00', R: '007C42427C444200', E: '007E407C40407E00', H: '0042427E42424200', I: '003E080808083E00' };
-let shown = 0;
+  S: '003C403C02423C00', C: '003C424040423C00', O: '003C424242423C00', R: '007C42427C444200', E: '007E407C40407E00', H: '0042427E42424200', I: '003E080808083E00', T: '00FE101010101000', M: '0042665A42424200', ':': '0000001000001000' };
+let shown = 0, secs = 0;
 function zx() {
-  const c = $('score'), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 108, 22);
+  const c = $('score'), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 108, 32);
   const put = (s, x, y, ink) => { g.fillStyle = ink; [...s].forEach((ch, i) => { const b = ZX[ch]; if (b) for (let r = 0; r < 8; r++) { const v = parseInt(b.substr(r * 2, 2), 16); for (let k = 0; k < 8; k++) if (v >> 7 - k & 1) g.fillRect(x + i * 8 + k, y + r, 1, 1); } }); };
   const n = v => String(Math.min(999999, v | 0)).padStart(6, '0');
   put('SCORE', 6, 2, '#00ffff'); put(n(shown), 54, 2, shown < G.score ? '#ffff00' : '#ffffff'); put('HI', 30, 12, '#ff00ff'); put(n(Math.max(best, shown)), 54, 12, '#00ff00');
+  const t = Math.max(0, Math.ceil(limit() - G.time)), low = t <= 20; put('TIME', 14, 22, '#ffff00'); put(`${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`, 54, 22, low ? (t % 2 ? '#ff0000' : '#ffffff') : '#ffffff'); secs = t;
   c.setAttribute('aria-label', `Score ${G.score}, best ${Math.max(best, G.score)}`);
 }
 const title = () => `<b>${G.lvl + 1}</b> ${cfg().name}`;
@@ -443,7 +453,7 @@ function draw(dt) {
   puffs.forEach((p, i) => { if (p.l > 0 && moving) { p.l -= dt; p.vy -= 13 * dt; p.x += p.vx * dt; p.y += p.vy * dt; } const s = p.l > 0 ? p.s * Math.min(1, p.l * 3) : 0; dummy.position.set(p.x || 0, p.y || 0, p.z || 0); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(s || 1e-5); dummy.updateMatrix(); puffM.setMatrixAt(i, dummy.matrix); });
   puffM.instanceMatrix.needsUpdate = true;
 
-  if (moving) hero.update(dt, { vx: P.vx * 7.2 / Q.run, vy: P.on ? 0 : P.vy * 14.6 / Q.jump, ground: !!P.on, face: P.face, cheer: G.state === 'win' || G.state === 'done', menu: G.state === 'menu' });
+  if (moving) hero.update(dt, { vx: P.vx * 7.2 / Q.run, vy: P.on ? 0 : P.vy * 14.6 / Q.jump, ground: !!P.on, face: P.face, cheer: G.state === 'win' || G.state === 'done', menu: G.state === 'menu', dizzy: G.state === 'play' ? P.dizzy : 0 });
   P.z += ((P.on || P.vy < 0 ? .25 : 1.35) - P.z) * (1 - Math.exp(-14 * dt)); // nousussa hahmo kaartaa ruutujen editse
   // Tason lopussa velho hajoaa pikseleiksi ja kohoaa höyrynä ilmaan; jo ennen sitä katto höyryää merkkinä maalista.
   const q = G.state === 'win' ? clamp((END - wait - .55) / 1.35, 0, 1) : 0; hero.fade(q);

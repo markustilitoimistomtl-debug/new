@@ -30,6 +30,7 @@ const Sound = (() => {
     start, get on() { return on; }, toggle() { on = !on; if (out) out.gain.value = on ? .8 : 0; play(); return on; },
     music(src) { want = !!src; const next = src ? tunes[src] || (tunes[src] = Object.assign(new Audio(src), { loop: true, volume: .5 })) : null; if (tune && tune !== next) tune.pause(); tune = next || tune; play(); },
     rain(v) { if (rainG) rainG.gain.value = v ? .055 : .008; },
+    tick() { tone(1250, .06, .07, 'square'); }, dizzy() { [0, 1, 2, 3, 4, 5].forEach(i => tone(i % 2 ? 620 : 830, .22, .07, 'triangle', i % 2 ? 480 : 700, i * .13)); tone(95, .25, .2, 'sine', 50); },
     window(n) { if (fx('window', .6, 0, 1 + (n % 4) * .03)) return; const f = scale[n % 5]; tone(150, .07, .1, 'square', 90); tone(f * 2, .7, .09, 'triangle', 0, .05); tone(f * 3, .5, .05, 'sine', 0, .12); },
     phoenix() { if (fx('phoenix', .8)) { duck(5.5); return; } [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => tone(392 * 2 ** (s / 12), 1.1, .09, 'triangle', 0, i * .08)); tone(900, 1.1, .1, 'sawtooth', 2100, .55, .05); },
     sleep(v) { if (ac) v ? ac.suspend() : ac.resume(); if (v && tune) tune.pause(); else play(); },

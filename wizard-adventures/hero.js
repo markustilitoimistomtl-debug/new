@@ -55,6 +55,8 @@ const Hero = (() => {
     part(sph, M.skin, head, [0, .27, .47], [.075, .065, .08], .018); // nenä
     [-1, 1].forEach(d => { part(sph, M.beard, head, [d * .1, .195, .45], [.125, .05, .06], .016).rotation.z = -d * .35; part(sph, M.beard, head, [d * .16, .5, .41], [.1, .032, .04], 0).rotation.z = d * .2; });
     const beard = grp(head, 0, .14, .3), bc = new T.ConeGeometry(.3, .62, 18, 6).rotateX(Math.PI).translate(0, -.24, 0); part(bc, M.beard, beard, [0, 0, 0], [1, 1, .55]);
+    // Pökerryksen tähdet kiertävät hattua
+    const dizzy = grp(root, 0, 2.02, 0), starM = new T.MeshBasicMaterial({ color: '#ffe14a' }); for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; part(sg, starM, dizzy, [Math.cos(a) * .82, Math.sin(a * 2) * .08, Math.sin(a) * .82], [1.5, 1.5, 1.5], .03); } dizzy.visible = false;
     // Raajat
     const limb = (x, y, mat, len, r) => { const g = grp(body, x, y, 0); part(new T.CapsuleGeometry(r, len, 5, 12), mat, g, [0, -len / 2 - r * .4, 0]); return g; };
     const arms = [-1, 1].map(d => { const a = limb(d * .29, .98, M.coat, .24, .1); part(sph, M.skin, a, [0, -.4, 0], [.1, .1, .1]); return a; });
@@ -76,6 +78,7 @@ const Hero = (() => {
     function update(dt, o) {
       time += dt; const sp = Math.min(1, Math.abs(o.vx) / 7);
       turn = L(turn, o.cheer ? 0 : o.menu ? .55 : o.face * (sp > .1 || !o.ground ? 1.12 : .8), 13, dt);
+      const dz = o.dizzy || 0; dizzy.visible = dz > 2 || dz > 0 && Math.sin(time * 22) > 0; dizzy.rotation.y = time * 5; dizzy.children.forEach(m => { m.rotation.y = -time * 5 - turn; }); root.rotation.z = dz > 0 ? Math.sin(time * 5.5) * .14 : 0;
       root.rotation.y = turn;
       run += dt * (6 + 11 * sp);
       const q = { al: 0, ar: 0, zl: .28, zr: .28, ll: 0, lr: 0, lean: 0, sy: 1 };
@@ -105,7 +108,7 @@ const Hero = (() => {
       ears.forEach((e, i) => { const d = i ? 1 : -1; e.rotation.z = -d * (1.15 + lag * .035 + Math.sin(time * 2 + i) * .04); });
       tip.rotation.x = lag * .035 + Math.sin(time * 2.3) * .04 - lagY * .03;
       head.rotation.x = -pose.lean * .6 - (o.ground ? 0 : lag * .012); head.rotation.y = o.ground && sp < .08 && !o.menu ? Math.sin(time * .9) * .22 : 0;
-      blink -= dt; if (blink < 0) blink = 1.6 + Math.random() * 3; eyes.scale.y = blink < .11 ? .12 : 1;
+      blink -= dt; if (blink < 0) blink = 1.6 + Math.random() * 3; eyes.scale.y = blink < .11 ? .12 : dz > 0 ? .45 + Math.sin(time * 9) * .2 : 1; eyes.rotation.z = dz > 0 ? Math.sin(time * 7) * .35 : 0;
       const wow = o.cheer || (!o.ground && o.vy < -5); mouth.scale.set(wow ? .06 : .045, wow ? .065 : .02, .02);
       wing = Math.max(0, wing - dt * 1.7); const w = Math.min(1, wing * 2.5) ; wm.opacity = .25 + .65 * w;
       wings.forEach((g, i) => { const d = i ? 1 : -1; g.scale.setScalar(.42 + .75 * w); g.rotation.y = d * (w > .02 ? Math.sin(time * 62) * .7 * w + .25 : 1.05); });
