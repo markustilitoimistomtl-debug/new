@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Wizard Adventures</title>
-<meta name="claude:search" content="Wizard Adventures is a 3D platform jumping game in the browser. A small bearded wizard in a golden hat hops across square tiles that trickle down a rainy window like water drops, from the left edge of the screen to the right rooftop, where the wizard turns to steam once the crystal balls are collected. Behind the glass are a black and white city, a scrolling misty forest and a red brick house whose windows open, under drifting clouds, with a ZX Spectrum style score counter. Platformer, jumper, arcade.">
+<meta name="claude:search" content="Wizard Adventures is a 3D platform jumping game in the browser. A small bearded wizard in a golden hat hops across square tiles that trickle down a rainy window like water drops, from the left edge of the screen to the right rooftop, where the wizard turns to steam and crystal balls give extra points. Behind the glass are a black and white city, a scrolling misty forest and brick houses whose windows open, under drifting clouds, with a ZX Spectrum style score counter. Platformer, jumper, arcade.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Figtree:wght@500;700&display=swap">
 <style>
 :root{color-scheme:dark;--ink:#f4f3f7;--dark:#141a24;--coat:#ffc928}
@@ -27,10 +27,12 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 @media(max-width:480px){#orbs i{width:14px!important;height:14px!important}}
 #orbs i{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 2px #7d6a99}
 #orbs i.got{background:radial-gradient(circle at 35% 30%,#fff 0 12%,#ece8f8 60%,#c9c0e4);box-shadow:0 0 8px 2px #9a45ff}
-#orbs.win{gap:8px;font-weight:700;font-variant-numeric:tabular-nums}
+#orbs.win i{flex:none}
+#orbs.win em{font-style:normal;margin-left:6px}
+#orbs.win{gap:7px;font-weight:700;font-variant-numeric:tabular-nums}
 #orbs.win u{text-decoration:none;color:#ffd06a}
 #orbs.win s{text-decoration:none;color:#c3c8d4;font-weight:500}
-@media(max-width:480px){#orbs.win{font-size:14px;gap:6px}}
+@media(max-width:480px){#orbs.win{font-size:13px;gap:4px}#orbs.win em{margin-left:2px}}
 #say.hint{font-size:clamp(22px,4vw,34px);padding:0 16px;line-height:1.3}
 #lives i.off{background:#475061}
 #hud #score{margin-left:auto;background:#000;padding:0;width:216px;height:44px;image-rendering:pixelated}
@@ -80,7 +82,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 </div>
 <div id="panel"><div id="card">
   <h1 id="ttl">Wizard Adventures</h1>
-  <p id="txt">Rain runs down the window and carries the tiles with it. Hop across them, collect the crystal balls riding on them, then reach the far right to vanish into the air as steam.</p>
+  <p id="txt">Rain runs down the window and carries the tiles with it. Hop across them, grab crystal balls for extra points, and reach the far right to vanish into the air as steam.</p>
   <p id="keys"></p>
   <button id="go">Play</button><button id="alt" hidden>Start over</button>
 </div></div>
@@ -88,6 +90,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <script src="photo.js"></script>
 <script src="forest.js"></script>
 <script src="house.js"></script>
+<script src="row.js"></script>
 <script src="city.js"></script>
 <script src="hero.js"></script>
 <script src="phoenix.js"></script>
