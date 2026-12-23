@@ -753,7 +753,7 @@ addEventListener('message', e => {
   if (!frame || e.source !== frame.contentWindow || !e.data) return; const d = e.data;
   if (d.wiz === 'ready') { frame.contentWindow.postMessage({ wiz: 'start', ...sub, on: Sound.on, picker }, '*'); frame.focus(); }
   if (d.wiz === 'state') sub = { lvl: d.lvl | 0, score: d.score | 0, lives: d.lives | 0 };
-  if (d.wiz === 'back') { frame.remove(); frame = sub = null; try { best = Math.max(best, +localStorage.getItem('wizard-adventures.best') || 0); } catch (x) {} if (d.on !== Sound.on) $('mute').click(); window.focus(); G.state = 'over'; if (d.lvl == null) press(true); else { upper = false; press(false); G.lvl = clamp(d.lvl | 0, 0, 23); G.score = d.score | 0; G.lives = clamp(d.lives | 0, 1, 3); begin(); } }
+  if (d.wiz === 'back') { picker = picker || !!d.picker; frame.remove(); frame = sub = null; try { best = Math.max(best, +localStorage.getItem('wizard-adventures.best') || 0); } catch (x) {} if (d.on !== Sound.on) $('mute').click(); window.focus(); G.state = 'over'; if (d.lvl == null) press(true); else { press(false); G.lvl = clamp(d.lvl | 0, 0, 23); G.score = d.score | 0; G.lives = clamp(d.lives | 0, 1, 3); begin(); } }
 });
 function press(again) {
   if (G.state === 'chapter' && !again) { openChapter({ score: G.score, lives: Math.max(1, G.lives) }); return; }
@@ -761,26 +761,25 @@ function press(again) {
   Sound.start(); Sound.sleep(false); $('panel').hidden = $('hud').hidden = false; $('panel').hidden = true; In.l = In.r = In.j = 0;
   if (G.state === 'pause' && !again) { G.state = 'play'; hud(); document.activeElement?.blur?.(); return; }
   next = null;
-  if (again) { upper = false; owned.clear(); } if (again) Object.assign(G, { lvl: 0, score: 0, lives: 3 }); else if (G.state === 'over') Object.assign(G, { lives: 3, score: 0 }); else if (G.state === 'done') G.lives = 3;
+  if (again) owned.clear(); if (again) Object.assign(G, { lvl: 0, score: 0, lives: 3 }); else if (G.state === 'over') Object.assign(G, { lives: 3, score: 0 }); else if (G.state === 'done') G.lives = 3;
   begin();
 }
 $('go').onclick = () => press(false); $('alt').onclick = () => { if (G.state === 'menu') { $('panel').hidden = true; intro(); } else press(true); }; $('pause').onclick = pause;
 const icon = () => $('mute').innerHTML = `<svg viewBox="0 0 20 20"><path d="M2 7h4l5-4v14l-5-4H2z"/><path d="${Sound.on ? 'M13 6q4 4 0 8M15.5 3.5q7 6.5 0 13' : 'M13 7l6 6M19 7l-6 6'}" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
 $('mute').onclick = e => { Sound.toggle(); icon(); e.currentTarget.blur(); }; icon();
 
-/* Salainen koodi: kun pelin aikana kirjoittaa "pick", F1–F12 vievät suoraan tasoille 1–12, ja tason 13 saavuttamisen jälkeen tasoille 13–24. */
-let typed = '', picker = false, upper = false, f12 = -1e4;
+/* Salainen koodi: kun pelin aikana kirjoittaa "pick", F2 vie seuraavalle ja F1 edelliselle tasolle, myös luvusta toiseen. */
+let typed = '', picker = false;
 addEventListener('keydown', e => {
   if (G.state === 'menu' || G.state === 'away' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-  const f = /^F(\d+)$/.exec(e.key);
-  const twice = picker && f && f[1] === '12' && !e.shiftKey && e.timeStamp - f12 < 700; f12 = f && f[1] === '12' ? e.timeStamp : -1e4; // F12 kahdesti = seuraava luku
-  if (twice || picker && f && f[1] === '1' && e.shiftKey) { e.preventDefault(); openChapter({ score: G.score, lives: Math.max(1, G.lives) }); return; }
-  if (picker && f && f[1] <= 12) {
-    e.preventDefault(); G.lvl = +f[1] - 1 + (upper ? 12 : 0); if (G.lives < 1) Object.assign(G, { lives: 3, score: 0 });
+  if (picker && (e.key === 'F1' || e.key === 'F2')) {
+    e.preventDefault(); const n = G.lvl + (e.key === 'F2' ? 1 : -1); if (n < 0) { if (G.state === 'play') say('This is the first level', 1.6); return; }
+    if (n >= LEVELS.length) { openChapter({ score: G.score, lives: Math.max(1, G.lives) }); return; }
+    G.lvl = n; if (G.lives < 1) Object.assign(G, { lives: 3, score: 0 });
     next = null; In.l = In.r = In.j = 0; $('panel').hidden = true; $('hud').hidden = false; Sound.start(); Sound.sleep(false); begin(); return;
   }
   if (e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-4);
-  if (typed === 'pick') { picker = true; typed = ''; if (G.state === 'pause') press(false); hint = ''; say(`F1–F12: levels ${upper ? '13–24' : '1–12'}, F12 twice: chapter 2`, 3); } // koodin p-kirjain ehti pysäyttää pelin
+  if (typed === 'pick') { picker = true; typed = ''; if (G.state === 'pause') press(false); hint = ''; say('F2: next level, F1: previous level', 3); } // koodin p-kirjain ehti pysäyttää pelin
 });
 
 /* Ohjaus */

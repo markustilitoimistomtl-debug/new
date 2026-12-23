@@ -268,20 +268,19 @@ function press() {
   Sound.start(); Sound.sleep(false); $('hud').hidden = false; $('panel').hidden = true; In.l = In.r = In.j = In.d = 0; if (G.state === 'pause') { G.state = 'play'; hud(); document.activeElement?.blur?.(); return; }
   next = null; if (G.state === 'over') Object.assign(G, { lives: 3, score: 0 }); else if (G.state === 'done') { owned.clear(); G.lvl = 0; G.lives = 3; } begin();
 }
-const leave = d => { Sound.sleep(true); tell({ wiz: 'back', on: Sound.on, ...d }); }; // takaisin lukuun 1
+const leave = d => { Sound.sleep(true); tell({ wiz: 'back', on: Sound.on, picker, ...d }); }; // takaisin lukuun 1
 $('go').onclick = press; $('alt').onclick = () => { if (inside) leave({}); else { owned.clear(); Object.assign(G, { lvl: 0, score: 0, lives: 3, state: 'new' }); press(); } }; $('pause').onclick = pause;
 const icon = () => $('mute').innerHTML = `<svg viewBox="0 0 20 20"><path d="M2 7h4l5-4v14l-5-4H2z"/><path d="${Sound.on ? 'M13 6q4 4 0 8M15.5 3.5q7 6.5 0 13' : 'M13 7l6 6M19 7l-6 6'}" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
 $('mute').onclick = e => { Sound.toggle(); icon(); e.currentTarget.blur(); }; icon();
 
-/* Salainen koodi "pick": F1–F12 = tasot 25–36, tason 37 saavuttamisen jälkeen 37–48. Vaihto + F1–F12 vie suoraan tasoille 1–12. */
-let typed = '', picker = false, fk = -1, fAt = 0;
+/* Salainen koodi "pick": F2 = seuraava taso, F1 = edellinen. Tasolta 25 taaksepäin pääsee luvun 1 viimeiselle tasolle. */
+let typed = '', picker = false;
 addEventListener('keydown', e => {
-  if (G.state === 'load' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; const f = /^F(\d+)$/.exec(e.key), n = f && +f[1] - 1;
-  if (picker && f && n < 12) { e.preventDefault(); if (e.shiftKey) { if (inside) leave({ lvl: n, score: G.score, lives: Math.max(1, G.lives) }); return; }
-    const twice = fk === n && e.timeStamp - fAt < 700, lvl = n + (G.lvl >= 12 ? 12 : 0); fk = twice ? -1 : n; fAt = e.timeStamp; // F1 kahdesti = edellinen luku, F12 kahdesti = seuraava
-    if (twice && n === 0 && inside) leave({ lvl: 0, score: G.score, lives: Math.max(1, G.lives) }); else if (twice && n === 11) say('Chapter 3 is still to come', 2);
-    else if (LEVELS[lvl]) { G.lvl = lvl; if (G.lives < 1) Object.assign(G, { lives: 3, score: 0 }); G.state = 'new'; press(); } else if (G.state === 'play') say(`Level ${FIRST + lvl + 1} is still to come`, 1.6); return; }
-  if (e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-4); if (typed === 'pick') { picker = true; typed = ''; if (G.state === 'pause') press(); hint = []; say(`F1–F12: levels ${G.lvl >= 12 ? '37–48' : '25–36'}, F1 twice: chapter 1`, 3); }
+  if (G.state === 'load' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (picker && (e.key === 'F1' || e.key === 'F2')) { e.preventDefault(); const n = G.lvl + (e.key === 'F2' ? 1 : -1);
+    if (n < 0) { if (inside) leave({ lvl: FIRST - 1, score: G.score, lives: Math.max(1, G.lives) }); return; }
+    if (LEVELS[n]) { G.lvl = n; if (G.lives < 1) Object.assign(G, { lives: 3, score: 0 }); G.state = 'new'; press(); } else if (G.state === 'play') say(`Level ${FIRST + n + 1} is still to come`, 1.6); return; }
+  if (e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-4); if (typed === 'pick') { picker = true; typed = ''; if (G.state === 'pause') press(); hint = []; say('F2: next level, F1: previous level', 3); }
 });
 
 /* Ohjaus */
