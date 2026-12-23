@@ -59,6 +59,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #say{position:fixed;left:0;right:0;top:max(22%,var(--say,0px));text-align:center;font:700 clamp(30px,6vw,52px)/1.05 "Pixelify Sans",Figtree,sans-serif;pointer-events:none;opacity:0;transition:opacity .35s}
 #say span{background:var(--dark);padding:.18em .5em;display:inline-block}
 #say.on{opacity:1}
+.mid #say{top:36%}
 
 #touch{position:fixed;left:0;right:0;bottom:0;display:none;justify-content:space-between;pointer-events:none;
  padding:0 calc(16px + env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) calc(16px + env(safe-area-inset-left,0px))}
