@@ -39,7 +39,8 @@ const LEVELS = [
 ];
 let beyond = {}; // tason 24 jälkeen tasot 7–24 kiertävät yhä nopeampina
 /* Luvut ja hohdot: jokaisen tason kristallipalloilla on oma värinsä [sisä, ulko]. Tasolta pääsee eteenpäin vasta yhden pallon jälkeen ja luvusta seuraavaan, kun kaikki luvun hohdot on kerätty. */
-const CHAPTERS = [{ a: 0, b: 9, name: 'Jumping adventure' }, { a: 9, b: 24, name: 'Spellbound skies' }], V = '#9b4dff', Y = '#ffd91f', GR = '#2fe05a', TQ = '#19e3e0', PI = '#ff4fb4', RE = '#ff3328', OR = '#ff8f1a', BL = '#2b49ff', WH = '#ffffff';
+const CHAPTERS = [{ a: 0, b: 24, name: 'Jumping adventure' }], // luku 2 (tasot 25–) on omassa tiedostossaan chapter2.html
+  V = '#9b4dff', Y = '#ffd91f', GR = '#2fe05a', TQ = '#19e3e0', PI = '#ff4fb4', RE = '#ff3328', OR = '#ff8f1a', BL = '#2b49ff', WH = '#ffffff';
 const GLOW = [[V], [Y], [GR], [TQ], [PI], [RE], [OR], [BL], [WH], [Y, RE], [PI, V], [TQ, BL], [WH, GR], [WH, RE], [GR, Y], [Y, BL], [RE, PI], [TQ, GR], [OR, V], [WH, BL], [PI, TQ], [RE, V], [Y, PI], [WH, V]].map(([a, b]) => [a, b || a]);
 const glow = i => GLOW[i % GLOW.length], chapter = i => CHAPTERS.find(c => i >= c.a && i < c.b), owned = new Set();
 const missing = i => { const c = chapter(i); return c ? Array.from({ length: c.b - c.a }, (_, k) => c.a + k).filter(k => !owned.has(k)) : []; };
@@ -680,8 +681,8 @@ function die(why) {
 /* Yläreunan pallorivi: luvun puuttuvat hohdot tason alussa ja lopputasanteella. Uusi pallo haihtuu rivistä ilmaan. */
 let gemsOn = false;
 function gemRow(list) {
-  const e = $('gems'), s = Math.min(26, (innerWidth - 44) / Math.max(1, list.length) / 1.64); e.style.setProperty('--s', s + 'px'); e.innerHTML = list.map(i => `<i data-l="${i}" class="${i === G.lvl ? 'now' : ''}" style="--a:${glow(i)[0]};--b:${glow(i)[1]}"></i>`).join('');
-  e.setAttribute('aria-label', `${list.length} glows still missing in this chapter`); const y = $('hud').getBoundingClientRect().bottom + 10; e.style.top = y + 'px'; document.documentElement.style.setProperty('--say', y + s + 40 + 'px');
+  const e = $('gems'), s = Math.min(26, (innerWidth - 44) / Math.min(12, Math.max(1, list.length)) / 1.64), rows = Math.ceil(list.length * s * 1.64 / (innerWidth - 32)); e.style.setProperty('--s', s + 'px'); e.innerHTML = list.map(i => `<i data-l="${i}" class="${i === G.lvl ? 'now' : ''}" style="--a:${glow(i)[0]};--b:${glow(i)[1]}"></i>`).join('');
+  e.setAttribute('aria-label', `${list.length} glows still missing in this chapter`); const y = $('hud').getBoundingClientRect().bottom + 10; e.style.top = y + 'px'; document.documentElement.style.setProperty('--say', y + rows * (s + 6) + 34 + 'px');
 }
 function showGems() {
   if (G.fresh && P.on !== G.home) G.fresh = false; if (G.state === 'win') return;
@@ -701,8 +702,7 @@ function advance() { // seuraava keräämätön taso; luvun lopusta palataan puu
   const c = chapter(G.lvl); if (!c) { G.lvl++; begin(); return; } const miss = missing(G.lvl);
   if (miss.length) { const was = G.lvl; G.lvl = miss.find(i => i > was) ?? miss[0]; begin(); if (G.lvl < was) hint = 'This glow is still missing from your collection.'; return; }
   G.lvl = c.b; hideGems(false); const n = CHAPTERS.indexOf(c) + 1;
-  if (c.b === LEVELS.length) { G.state = 'done'; card('The rain has stopped', `The wizard gathered every glow in ${LEVELS.length} levels with ${G.score} points. Your best is ${best}. You can keep going, faster and faster.`, 'Keep going', true); }
-  else { G.state = 'chapter'; card(`Chapter ${n} complete`, `${c.name}: all ${c.b - c.a} glows are yours, with ${G.score} points. New glows are waiting in chapter ${n + 1}, ${CHAPTERS[n].name}.`, `Start chapter ${n + 1}`, true); }
+  { G.state = 'chapter'; card(`Chapter ${n} complete`, `${c.name}: all ${c.b - c.a} glows are yours, with ${G.score} points. The road goes on in chapter ${n + 1}, Walking adventures.`, `Start chapter ${n + 1}`, true); }
 }
 function win(how) {
   if (how === 'phoenix') G.gift = true; // feeniks tuo pallon mukanaan
@@ -743,7 +743,20 @@ function hud() {
 const KEYS = () => document.body.classList.contains('touch') ? 'Move with the arrows on the left and jump on the right. Tap jump again in the air to use your magic wings.' : 'Move with the arrow keys or A and D. Jump with space, and press it again in the air to use your magic wings. P pauses.';
 function card(h, p, go, alt) { $('ttl').textContent = h; $('txt').textContent = p; $('go').textContent = go; $('alt').hidden = !alt; $('alt').textContent = G.state === 'menu' ? 'Back' : 'Start over'; $('keys').textContent = KEYS(); $('keys').hidden = G.state === 'over' || G.state === 'done' || G.state === 'chapter'; $('panel').hidden = false; $('hud').hidden = G.state === 'menu'; hud(); $('go').focus({ preventScroll: true }); }
 function pause() { if (G.state !== 'play') return; G.state = 'pause'; Sound.sleep(true); card('Paused', 'The rain is waiting for you.', 'Continue', true); }
+/* Luku 2 avautuu omana sivunaan pelin päälle. Pisteet ja elämät kulkevat viesteinä, ja tämä sivu lepää sillä aikaa. */
+let frame = null, sub = null;
+function openChapter(o) {
+  Title.hide(); $('panel').hidden = true; $('hud').hidden = true; hideGems(false); $('touch').classList.remove('on'); $('say').classList.remove('on'); next = null; G.state = 'away'; Sound.music(''); Sound.sleep(true); sub = { lvl: 24, score: 0, lives: 3, ...o };
+  frame?.remove(); frame = document.createElement('iframe'); frame.id = 'chapter'; frame.title = 'Chapter 2'; frame.allow = 'autoplay'; frame.src = 'chapter2.html'; frame.onload = () => frame?.focus(); document.body.append(frame);
+}
+addEventListener('message', e => {
+  if (!frame || e.source !== frame.contentWindow || !e.data) return; const d = e.data;
+  if (d.wiz === 'ready') { frame.contentWindow.postMessage({ wiz: 'start', ...sub, on: Sound.on, picker }, '*'); frame.focus(); }
+  if (d.wiz === 'state') sub = { lvl: d.lvl | 0, score: d.score | 0, lives: d.lives | 0 };
+  if (d.wiz === 'back') { frame.remove(); frame = sub = null; try { best = Math.max(best, +localStorage.getItem('wizard-adventures.best') || 0); } catch (x) {} if (d.on !== Sound.on) $('mute').click(); window.focus(); G.state = 'over'; if (d.lvl == null) press(true); else { press(false); G.lvl = clamp(d.lvl | 0, 0, 23); G.score = d.score | 0; G.lives = clamp(d.lives | 0, 1, 3); begin(); } }
+});
 function press(again) {
+  if (G.state === 'chapter' && !again) { openChapter({ score: G.score, lives: Math.max(1, G.lives) }); return; }
   Title.hide();
   Sound.start(); Sound.sleep(false); $('panel').hidden = $('hud').hidden = false; $('panel').hidden = true; In.l = In.r = In.j = 0;
   if (G.state === 'pause' && !again) { G.state = 'play'; hud(); document.activeElement?.blur?.(); return; }
@@ -758,14 +771,15 @@ $('mute').onclick = e => { Sound.toggle(); icon(); e.currentTarget.blur(); }; ic
 /* Salainen koodi: kun pelin aikana kirjoittaa "pick", F1–F12 vievät suoraan tasoille 1–12, ja tason 13 saavuttamisen jälkeen tasoille 13–24. */
 let typed = '', picker = false, upper = false;
 addEventListener('keydown', e => {
-  if (G.state === 'menu' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (G.state === 'menu' || G.state === 'away' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   const f = /^F(\d+)$/.exec(e.key);
+  if (picker && f && f[1] === '1' && e.shiftKey) { e.preventDefault(); openChapter({ score: G.score, lives: Math.max(1, G.lives) }); return; }
   if (picker && f && f[1] <= 12) {
     e.preventDefault(); G.lvl = +f[1] - 1 + (upper ? 12 : 0); if (G.lives < 1) Object.assign(G, { lives: 3, score: 0 });
     next = null; In.l = In.r = In.j = 0; $('panel').hidden = true; $('hud').hidden = false; Sound.start(); Sound.sleep(false); begin(); return;
   }
   if (e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-4);
-  if (typed === 'pick') { picker = true; typed = ''; if (G.state === 'pause') press(false); hint = ''; say(`F1–F12: levels ${upper ? '13–24' : '1–12'}`, 2.2); } // koodin p-kirjain ehti pysäyttää pelin
+  if (typed === 'pick') { picker = true; typed = ''; if (G.state === 'pause') press(false); hint = ''; say(`F1–F12: levels ${upper ? '13–24' : '1–12'}, Shift+F1: chapter 2`, 3); } // koodin p-kirjain ehti pysäyttää pelin
 });
 
 /* Ohjaus */
@@ -841,7 +855,7 @@ function tick(dt) {
   if (sayT > 0 && (sayT -= dt) <= 0) { $('say').classList.remove('on'); if (hint && hint.length && G.state === 'play') { const h = Array.isArray(hint) ? hint.shift() : hint; if (!Array.isArray(hint)) hint = ''; say(h, h.length > 30 ? 4 : 1.8); } }
   showGems(); if (G.evap > 0 && G.state === 'win' && (G.evap -= dt) <= 0) evaporate();
 }
-function loop(now) { requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; tick(dt); draw(dt); }
+function loop(now) { requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; if (G.state === 'away') return; tick(dt); draw(dt); }
 
 addEventListener('resize', resize); resize(); spawn();
 const intro = () => Title.show(() => press(false), () => {
@@ -849,9 +863,9 @@ const intro = () => Title.show(() => press(false), () => {
   card('How to play', $('txt').dataset.how, 'Play', true); if (best) $('keys').textContent += ` Your best: ${best}.`;
 });
 $('txt').dataset.how = $('txt').textContent; intro();
-window.claude?.hot?.snapshot?.(() => ({ lvl: G.lvl, score: G.score, lives: G.lives, on: G.state !== 'menu' }));
-const wake = d => { if (d && d.on && d.lives > 0) { Title.hide(); G.lvl = d.lvl; G.score = d.score; G.lives = d.lives; build(); spawn(); G.state = 'pause'; card('Paused', 'The game was updated. Carry on from the same level.', 'Continue', true); } };
+window.claude?.hot?.snapshot?.(() => ({ lvl: G.lvl, score: G.score, lives: G.lives, on: G.state !== 'menu', sub }));
+const wake = d => { if (d && d.sub) { openChapter(d.sub); return; } if (d && d.on && d.lives > 0) { Title.hide(); G.lvl = d.lvl; G.score = d.score; G.lives = d.lives; build(); spawn(); G.state = 'pause'; card('Paused', 'The game was updated. Carry on from the same level.', 'Continue', true); } };
 window.claude?.hot?.ready ? window.claude.hot.ready(wake) : wake(window.claude?.hot?.data);
-window.wizardGame = { get holdT() { return holdT; }, U, phx: phoenix.root, G, P, In, tick, draw, jump, cam, xOf, topOf, press, LEVELS, orbs, wins, Q, wx, wy, get opened() { return opened; }, get magic() { return magic; }, set magic(v) { magic = v; }, get right() { return right; }, begin, get panesOpen() { return panesOpen; }, stones, school, boulders, get caught() { return caught; }, get rockN() { return rockN; }, get fishN() { return fishN; }, leapFish, TW, owned, missing, hasGem, glow, rescue, get picker() { return picker; }, solid, intro };
+window.wizardGame = { get holdT() { return holdT; }, U, phx: phoenix.root, G, P, In, tick, draw, jump, cam, xOf, topOf, press, LEVELS, orbs, wins, Q, wx, wy, get opened() { return opened; }, get magic() { return magic; }, set magic(v) { magic = v; }, get right() { return right; }, begin, get panesOpen() { return panesOpen; }, stones, school, boulders, get caught() { return caught; }, get rockN() { return rockN; }, get fishN() { return fishN; }, leapFish, TW, owned, openChapter, get frame() { return frame; }, missing, hasGem, glow, rescue, get picker() { return picker; }, solid, intro };
 requestAnimationFrame(loop);
 }

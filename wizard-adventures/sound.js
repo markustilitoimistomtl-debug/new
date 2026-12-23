@@ -51,6 +51,8 @@ const Sound = (() => {
     win() { step = 0; if (bufs.vanish) return; [0, 2, 3, 5, 7, 8].forEach((i, n) => tone(scale[i], .9, .12, 'triangle', 0, n * .09)); },
     over() { [5, 3, 2, 0].forEach((i, n) => tone(scale[i] / 2, .8, .13, 'triangle', 0, n * .2)); },
     steam() { if (fx('vanish', EFFECTS)) return; if (!ac || ac.state !== 'running') return; const t = ac.currentTime + .5, n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = noise; f.type = 'bandpass'; f.frequency.setValueAtTime(1800, t); f.frequency.exponentialRampToValueAtTime(6500, t + 1.8); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.22, t + .25); g.gain.exponentialRampToValueAtTime(.0005, t + 1.9); n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + 2); },
+    spark(v = 1) { if (!ac || ac.state !== 'running') return; for (let i = 0; i < 5; i++) { const t = ac.currentTime + i * .07 + Math.random() * .04, n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = noise; f.type = 'highpass'; f.frequency.value = 2600 + Math.random() * 2600; g.gain.setValueAtTime(.2 * v, t); g.gain.exponentialRampToValueAtTime(.0005, t + .05); n.connect(f).connect(g).connect(out); n.start(t, Math.random() * 2, .06); } tone(95, .4, .05 * v, 'sawtooth', 140); },
+    zap() { this.spark(1.6); tone(1400, .3, .12, 'sawtooth', 60); tone(70, .5, .16, 'square', 38); },
     thunder() { tone(70, 1.8, .22, 'sawtooth', 28, .25, .08); }
   };
 })();

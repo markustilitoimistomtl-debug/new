@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Wizard Adventures, chapter 2</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Figtree:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c" aria-label="Game field"></canvas>
+<div id="hud" hidden>
+  <div id="lvl"><canvas id="clock" width="32" height="8" role="timer" aria-label="Time left"></canvas></div>
+  <div id="lives" role="img" aria-label="3 lives"></div>
+  <div id="orbs" role="img" aria-label="No crystal balls yet"></div>
+  <canvas id="score" width="108" height="22" role="img" aria-label="Score 0"></canvas>
+  <button id="mute" aria-label="Sound on or off"></button>
+  <button id="pause" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button>
+</div>
+<div id="gems" role="img"></div>
+<div id="say" aria-live="polite"><span></span></div>
+<div id="touch">
+  <div id="pad"><span><svg viewBox="0 0 20 20"><path d="M13 3v14L4 10z"/></svg></span><span><svg viewBox="0 0 20 20"><path d="M7 3v14l9-7z"/></svg></span></div>
+  <section id="acts">
+    <div id="duck"><svg viewBox="0 0 20 20"><path d="M10 17l7-9h-4V3H7v5H3z"/></svg></div>
+    <div id="jump"><svg viewBox="0 0 20 20"><path d="M10 3l7 9h-4v5H7v-5H3z"/></svg></div>
+  </section>
+</div>
+<div id="panel" hidden><div id="card">
+  <h1 id="ttl">Walking adventures</h1>
+  <p id="txt"></p>
+  <p id="keys"></p>
+  <button id="go">Play</button><button id="alt" hidden>Start over</button>
+</div></div>
+<script src="three.min.js"></script>
+<script src="wall.js"></script>
+<script src="hero.js"></script>
+<script src="sfx.js"></script>
+<script src="sound.js"></script>
+<script src="chapter2.js"></script>
+</body>
+</html>

@@ -70,7 +70,7 @@ const Hero = (() => {
     const wg = new T.ShapeGeometry(sh, 10), wm = new T.MeshBasicMaterial({ map: wingTexture(), transparent: true, opacity: .85, side: T.DoubleSide, depthWrite: false });
     const wings = [-1, 1].map(d => { const w = grp(body, d * .08, .98, -.33); [[.35, 1.15], [-.3, .85]].forEach(([r, k]) => { const m = new T.Mesh(wg, wm); m.scale.set(d * k, k, 1); m.rotation.z = d * r; w.add(m); }); return w; });
 
-    let turn = .9, run = 0, land = 0, blink = 2, wing = 0, lag = 0, lagY = 0, time = 0;
+    let turn = .9, run = 0, land = 0, blink = 2, wing = 0, duck = 0, lag = 0, lagY = 0, time = 0;
     const L = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
     const pose = { al: 0, ar: 0, zl: 0, zr: 0, ll: 0, lr: 0, lean: 0, sy: 1 };
 
@@ -97,8 +97,9 @@ const Hero = (() => {
       const k = o.ground && sp > .08 ? 40 : 17;
       for (const n in pose) pose[n] = L(pose[n], q[n], k, dt);
       land = Math.max(0, land - dt * 4.6);
-      const y = pose.sy - Math.sin(land * Math.PI) * .3; sq.scale.set(1 / Math.sqrt(y), y, 1 / Math.sqrt(y));
-      body.position.y = hop; body.rotation.x = pose.lean;
+      duck = L(duck, o.duck ? 1 : 0, 24, dt); // kyykky: velho painuu matalaksi, hattu taipuu taakse
+      const y = (pose.sy - Math.sin(land * Math.PI) * .3) * (1 - .4 * duck); sq.scale.set(1 / Math.sqrt(y), y, 1 / Math.sqrt(y));
+      body.position.y = hop; body.rotation.x = pose.lean + .3 * duck;
       arms[0].rotation.set(pose.al, 0, -pose.zl); arms[1].rotation.set(pose.ar, 0, pose.zr);
       legs[0].rotation.x = pose.ll; legs[1].rotation.x = pose.lr;
       // Jälkiliike: parran, korvien ja hatun kärjen heilunta
@@ -106,7 +107,7 @@ const Hero = (() => {
       beard.rotation.x = -.12 - lag * .03 + pose.lean * .5 + Math.sin(time * 2.6) * .04; staff.rotation.x = -pose.al * .75 + .1; staff.rotation.z = pose.zl * .8;
       const gl = .19 + Math.sin(time * 5) * .02 + wing * .16; glow.scale.setScalar(gl); orb.rotation.y = time;
       ears.forEach((e, i) => { const d = i ? 1 : -1; e.rotation.z = -d * (1.15 + lag * .035 + Math.sin(time * 2 + i) * .04); });
-      tip.rotation.x = lag * .035 + Math.sin(time * 2.3) * .04 - lagY * .03;
+      tip.rotation.x = lag * .035 + Math.sin(time * 2.3) * .04 - lagY * .03 - duck * .95;
       head.rotation.x = -pose.lean * .6 - (o.ground ? 0 : lag * .012); head.rotation.y = o.ground && sp < .08 && !o.menu ? Math.sin(time * .9) * .22 : 0;
       blink -= dt; if (blink < 0) blink = 1.6 + Math.random() * 3; eyes.scale.y = blink < .11 ? .12 : dz > 0 ? .45 + Math.sin(time * 9) * .2 : 1; eyes.rotation.z = dz > 0 ? Math.sin(time * 7) * .35 : 0;
       const wow = o.cheer || (!o.ground && o.vy < -5); mouth.scale.set(wow ? .06 : .045, wow ? .065 : .02, .02);

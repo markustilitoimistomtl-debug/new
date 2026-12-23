@@ -1,0 +1,246 @@
+// Luku 2, Walking adventures: velho kulkee maata pitkin. Tasot jatkavat numerointia 25:stä.
+{
+const $ = id => document.getElementById(id), T = THREE, rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, inside = parent !== window, tell = m => { if (inside) parent.postMessage(m, '*'); };
+
+/* Tasot. img = taustakuva ja sen koko, ground = kulkutason korkeus kuvassa (px), glow = pallojen oma hohto [sisä, ulko], time = aikaraja (s),
+   bolts = pallosalamat: speed = nopeudet (yks/s), wait = väli (s), high = korkealla lentävien osuus. */
+const FIRST = 24, LEVELS = [
+  { name: 'The old wall', music: 'music-2.mp3', img: WALL, size: [1344, 756], ground: 429, glow: ['#ff4fb4', '#ff8f1a'], time: 90, bolts: { speed: [4.5, 12], wait: [.75, 1.7], high: .38 },
+    tips: ['Jump over the lightning, duck under the high ones.', 'A dodged bolt becomes a crystal ball. Step back and grab it!'] }
+];
+const NO = 6, END = 3, SIZE = .82, GRAV = 29, RUN = 4.8, JUMP = 14.6, LOW = .52, HIGH = 1.88, WET = ['#ffffff', '#e8dcc4', '#b9a58a'], BOLT = ['#ffffff', '#cfe4ff', '#8fb4ff', '#b48cff'];
+const G = { W: 30, H: 17, state: 'load', lvl: 0, lives: 3, score: 0, time: 0, t: 0, y0: 0, got: 0 }, P = { x: 0, y: 0, vx: 0, vy: 0, on: true, face: 1, air: 1, coy: 0, buf: 0, duck: false, safe: 0, z: .25 }, In = { l: 0, r: 0, j: 0, d: 0 };
+const cfg = () => LEVELS[G.lvl], glow = i => LEVELS[i].glow, owned = new Set(), missing = () => LEVELS.map((_, i) => i).filter(i => !owned.has(i)), limit = () => cfg().time;
+let best = 0; try { best = +localStorage.getItem('wizard-adventures.best') || 0; } catch (e) {}
+
+/* Näyttämö: valokuva peittää ruudun, sen päällä pilvet ja pilvien varjot liikkuvat hitaasti */
+let renderer;
+try { renderer = new T.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' }); }
+catch (e) { $('panel').hidden = false; $('txt').textContent = 'This game needs WebGL. Try another browser or turn on hardware acceleration.'; $('go').hidden = true; throw e; }
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 1, 200), world = new T.Group(); scene.add(world);
+const lamp = new T.PointLight('#9fc0ff', 0, 8, 1.6), sun = new T.DirectionalLight('#ffe9cf', .6); sun.position.set(6, 9, 9); scene.add(new T.HemisphereLight('#fff6e8', '#8a7560', .68), sun, lamp);
+const U = { img: { value: null }, fit: { value: new T.Vector2(1, 1) }, t: { value: 0 }, flash: { value: 0 } };
+const back = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}', fragmentShader: `
+  precision highp float;uniform sampler2D img;uniform vec2 fit;uniform float t,flash;varying vec2 v;
+  float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+  float fb(vec2 p){return vn(p)*.55+vn(p*2.1+4.)*.3+vn(p*4.3+9.)*.15;}
+  void main(){
+    vec2 c=(v-.5)*fit+.5;vec3 g=texture2D(img,c).rgb;float y=1.-c.y;
+    float cl=smoothstep(.42,.8,fb(vec2(c.x*3.2-t*.018,y*11.+t*.004)));
+    g=mix(g,vec3(.93,.90,.87),cl*.55*smoothstep(.17,.03,y)); // pilvet taivaalla
+    float fog=smoothstep(.48,.85,fb(vec2(c.x*4.-t*.026+3.,y*15.)));g=mix(g,vec3(.80,.79,.79),fog*.34*smoothstep(.08,.15,y)*smoothstep(.31,.2,y)); // usvaa vuorilla
+    float sh=smoothstep(.4,.75,fb(vec2(c.x*2.2-t*.03,y*2.6+8.)));g*=1.+(.07-.17*sh)*smoothstep(.2,.34,y); // pilvien varjot maassa
+    gl_FragColor=vec4(g+flash*vec3(.5,.56,.7),1.);}` }));
+back.frustumCulled = false; back.renderOrder = -10; scene.add(back);
+const hero = Hero.create(); world.add(hero.root); hero.root.scale.setScalar(SIZE);
+function canvasTex(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return new T.CanvasTexture(c); }
+const shadow = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvasTex(64, 64, g => { const q = g.createRadialGradient(32, 32, 2, 32, 32, 31); q.addColorStop(0, 'rgba(24,16,10,.62)'); q.addColorStop(1, 'rgba(24,16,10,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }) })); world.add(shadow);
+
+/* Kristallipallot, samat kuin luvussa 1 */
+const orbs = [], ballM = new T.MeshPhongMaterial({ shininess: 160, specular: '#ffffff', color: '#e4e0f2', emissive: '#4a2a80', emissiveIntensity: .16, map: canvasTex(128, 64, (g, w, h) => {
+  g.fillStyle = '#f4f2fb'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 34; i++) { const x = rnd(0, w), y = rnd(0, h); g.fillStyle = ['rgba(255,255,255,.9)', 'rgba(150,140,190,.5)', 'rgba(222,232,250,.7)'][i % 3]; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-18, 18), y + rnd(-14, 14)); g.lineTo(x + rnd(-18, 18), y + rnd(-14, 14)); g.fill(); } }) });
+const auraM = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvasTex(64, 64, () => {}) });
+for (let i = 0; i < NO; i++) { const m = new T.Group(), ball = new T.Mesh(new T.SphereGeometry(.3, 26, 20), ballM), base = new T.Mesh(new T.CylinderGeometry(.13, .21, .13, 20), new T.MeshLambertMaterial({ color: '#f7b52c' })), aura = new T.Mesh(new T.PlaneGeometry(2.1, 2.1), auraM); base.position.y = -.31; aura.position.z = -.35; m.add(aura, base, ball); m.visible = false; world.add(m); orbs.push({ m, ball, base, on: false, show: 0 }); }
+let tone = ['#ffffff', '#ffffff']; const SPARK = () => ['#ffffff', '#f2eefc', ...tone];
+function tint() {
+  tone = glow(G.lvl); const [a, b] = tone, g = auraM.map.image.getContext('2d'), q = g.createRadialGradient(32, 32, 8, 32, 32, 32); q.addColorStop(0, a); q.addColorStop(.3, a + 'd0'); q.addColorStop(.52, b + '90'); q.addColorStop(1, b + '00'); g.clearRect(0, 0, 64, 64); g.fillStyle = q; g.fillRect(0, 0, 64, 64); auraM.map.needsUpdate = true; ballM.emissive.set(b);
+  const st = document.documentElement.style; st.setProperty('--g1', a); st.setProperty('--g2', b);
+}
+
+/* Pallosalamat: kahdeksan valmiiksi piirrettyä purkausta vaihtuu satunnaisesti, ytimen ympärillä sykkii hehku */
+const ARCS = Array.from({ length: 8 }, () => canvasTex(256, 256, g => {
+  g.translate(128, 128); g.lineCap = g.lineJoin = 'round'; g.globalCompositeOperation = 'lighter';
+  const q = g.createRadialGradient(0, 0, 4, 0, 0, 62); q.addColorStop(0, '#ffffff'); q.addColorStop(.42, '#e4f0ff'); q.addColorStop(.72, 'rgba(130,170,255,.75)'); q.addColorStop(1, 'rgba(110,90,255,0)'); g.fillStyle = q; g.fillRect(-64, -64, 128, 128);
+  const zig = (x, y, a, n, w) => { const p = [[x, y]]; for (let i = 0; i < n; i++) { a += rnd(-.75, .75); x += Math.cos(a) * 13; y += Math.sin(a) * 13; p.push([x, y]); if (n > 3 && Math.random() < .3) zig(x, y, a + rnd(-1, 1), 2, w * .6); }
+    for (const [c, k] of [['rgba(120,90,255,.35)', 5], ['rgba(150,190,255,.8)', 2.4], ['#ffffff', 1]]) { g.strokeStyle = c; g.lineWidth = w * k; g.beginPath(); p.forEach(([u, v], i) => g[i ? 'lineTo' : 'moveTo'](u, v)); g.stroke(); } };
+  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + rnd(-.3, .3); zig(Math.cos(a) * 26, Math.sin(a) * 26, a, 3 + (Math.random() * 4 | 0), rnd(1.4, 2.6)); }
+}));
+const haloT = canvasTex(64, 64, g => { const q = g.createRadialGradient(32, 32, 2, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,.9)'); q.addColorStop(.35, 'rgba(255,255,255,.42)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
+const bolts = Array.from({ length: 7 }, () => { const halo = new T.Sprite(new T.SpriteMaterial({ map: haloT, color: '#5a4dff', transparent: true, depthWrite: false })), arc = new T.Sprite(new T.SpriteMaterial({ map: ARCS[0], transparent: true, depthWrite: false })), lit = new T.Sprite(new T.SpriteMaterial({ map: haloT, color: '#a9c4ff', transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: .6 })); halo.visible = arc.visible = lit.visible = false; world.add(halo, lit, arc); return { halo, arc, lit, on: false }; });
+
+/* Pikselihiukkaset ja höyry */
+const NP = 240, puffs = Array.from({ length: NP }, () => ({ l: 0 })), dummy = new T.Object3D(), ink = new T.Color(), puffM = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial(), NP); let pi = 0; puffM.frustumCulled = false; world.add(puffM);
+for (let i = 0; i < NP; i++) puffM.setColorAt(i, ink.set('#ffffff'));
+function burst(x, y, n, cols, pow = 5) { for (let i = 0; i < n; i++) { const p = puffs[pi = (pi + 1) % NP], a = rnd(0, 6.28), s = rnd(.2, 1) * pow; Object.assign(p, { x, y, z: rnd(.2, 1), vx: Math.cos(a) * s, vy: Math.sin(a) * s + pow * .35, l: rnd(.4, .95), s: rnd(.07, .2) }); puffM.setColorAt(pi, ink.set(cols[Math.random() * cols.length | 0])); } puffM.instanceColor.needsUpdate = true; }
+const steam = Array.from({ length: 60 }, () => { const m = new T.Sprite(new T.SpriteMaterial({ map: haloT, transparent: true, depthWrite: false })); m.visible = false; world.add(m); return { m, l: 0 }; }); let si = 0;
+function puff(x, y, col, size, life, up) { const p = steam[si = (si + 1) % steam.length]; Object.assign(p, { x, y, l: life, max: life, size, vx: rnd(-.5, .5), up: up * rnd(.7, 1.3), ph: rnd(0, 6.28), a: rnd(.45, .85) }); p.m.material.color.set(col); }
+
+/* Koko: koko matka mahtuu ruudulle, kuva ei vieri */
+const texs = {}; function scene2() {
+  const c = cfg(), [iw, ih] = c.size, s = Math.max(G.W / iw, G.H / ih); U.fit.value.set(G.W / (iw * s), G.H / (ih * s)); G.y0 = (ih / 2 - c.ground) * s;
+  if (!texs[G.lvl]) { const x = texs[G.lvl] = new T.Texture(), i = new Image(); x.minFilter = T.LinearFilter; x.generateMipmaps = false; i.onload = () => { x.image = i; x.needsUpdate = true; }; i.src = c.img; } U.img.value = texs[G.lvl];
+}
+const xL = () => -G.W / 2 + .6, xR = () => G.W / 2 - .6, goalX = () => G.W / 2 - 1.5, startX = () => -G.W / 2 + (G.W > 22 ? 2.4 : 1.7);
+function resize() {
+  const w = innerWidth, h = innerHeight; if (!w || !h) return; const a = w / h, was = G.W, y = G.y0, W = clamp(17 * a, 15, 36);
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, w > 1500 ? 1.5 : 2)); renderer.setSize(w, h, false); G.W = W; G.H = W / a; cam.aspect = a; cam.position.set(0, 0, G.H / 2 / Math.tan(15 * Math.PI / 180)); cam.updateProjectionMatrix(); scene2();
+  const k = W / was; P.x *= k; P.y += G.y0 - y; for (const o of [...orbs, ...bolts]) { o.x *= k; o.y += G.y0 - y; }
+}
+addEventListener('resize', resize);
+function spawn() { Object.assign(P, { x: startX(), y: G.y0, vx: 0, vy: 0, on: true, face: 1, air: 1, coy: 0, buf: 0, duck: false, safe: 1.4 }); hero.root.visible = true; for (const b of bolts) b.on = false; boltT = 1.1; }
+
+/* Pallosalamat ja niistä syntyvät kristallipallot */
+let boltT = 1, boltN = 0;
+function shoot(dt) {
+  if ((boltT -= dt) > 0) return; const b = bolts.find(b => !b.on), c = cfg().bolts, x = G.W / 2 + 1, far = x - P.x; if (!b || far < 5.5) { boltT = .3; return; } // aivan oikeassa reunassa ei ehtisi väistää
+  const hi = boltN === 0 ? false : boltN === 1 ? true : Math.random() < c.high, when = (o, X) => (o.x - X) / o.v;
+  for (let i = 0; i < 10; i++) { // matala ja korkea eivät saa tulla velhon kohdalle yhtä aikaa
+    const v = boltN < 2 ? rnd(c.speed[0], c.speed[0] + 2) : rnd(...c.speed), o = { x, v }; if (far / v < .95) continue;
+    if (bolts.some(q => q.on && [P.x, P.x + 3, P.x + 6].some(X => q.x > X && Math.abs(when(q, X) - when(o, X)) < (q.hi === hi ? .5 : .85)))) continue;
+    Object.assign(b, { on: true, hi, x, v, y: G.y0 + (hi ? HIGH : LOW), ph: rnd(0, 6), f: 0 }); boltN++; boltT = rnd(...c.wait); Sound.spark(.5); return;
+  }
+  boltT = .25;
+}
+const tall = () => P.duck ? 1.02 : 1.95;
+function boltStep(b, dt) {
+  b.x -= b.v * dt; b.y = G.y0 + (b.hi ? HIGH : LOW) + Math.sin(G.t * 7 + b.ph) * .05; if (Math.random() < dt * 26) burst(b.x + .3, b.y + rnd(-.2, .2), 1, BOLT, 1.6);
+  if (b.x < -G.W / 2 - 1.5) { b.on = false; return; } if (G.state !== 'play') return;
+  if (P.safe <= 0 && Math.abs(b.x - P.x) < .62 && b.y - .34 < P.y + tall() && b.y + .34 > P.y + .08) { b.on = false; burst(b.x, b.y, 30, BOLT, 7); U.flash.value = calm ? .1 : .45; die('zap'); return; }
+  if (b.x < P.x - .7) turn(b);
+}
+function turn(b) { // väistetty salama muuttuu kristallipalloksi; korkealta pudonnut lentää pari askelta velhon taakse
+  b.on = false; G.score += 50; const o = G.got + orbs.filter(o => o.on).length < NO && orbs.find(o => !o.on && o.show <= 0); burst(b.x, b.y, 22, [...BOLT, ...tone], 4.5); hud(); if (!o) return;
+  Object.assign(o, { on: true, x: b.x, y: b.y, vx: b.hi ? -rnd(5.4, 6.8) : -rnd(2.6, 4), vy: b.hi ? 1.2 : 2.6, age: 0 }); Sound.charm();
+}
+function orbStep(o, dt) {
+  o.age += dt; o.vy -= 16 * dt; o.x += o.vx * dt; o.y += o.vy * dt; const f = G.y0 + .39; if (o.y <= f) { o.y = f; if (o.vy < -2.5) { o.vy *= -.32; Sound.rung(); } else o.vy = 0; o.vx *= Math.exp(-7 * dt); } if (o.x < xL() + .2) { o.x = xL() + .2; o.vx = Math.abs(o.vx) * .4; }
+  if (G.state === 'play' && o.age > .22 && Math.abs(P.x - o.x) < .78 && Math.abs(P.y + .7 - o.y) < 1.15) { o.on = false; o.show = 1.3; G.got++; G.score += 100; Sound.orb(G.got); burst(o.x, o.y, 26, SPARK(), 5); if (G.got === NO) { G.score += 300; say('All crystal balls! +300', 1.7); Sound.ready(); } else say('Crystal ball!', 1.2); hud(); }
+}
+
+function step(dt) {
+  G.t += dt; for (const b of bolts) if (b.on) boltStep(b, dt); for (const o of orbs) if (o.on) orbStep(o, dt);
+  if (G.state !== 'play') return;
+  G.time += dt; P.safe -= dt; if (Math.ceil(limit() - G.time) !== secs) { zx(); if (secs <= 10 && secs > 0) Sound.tick(); } if (G.time >= limit()) { die('time'); return; }
+  shoot(dt);
+  P.duck = P.on && !!In.d; const ax = In.r - In.l; P.vx += (ax * RUN * (P.duck ? .3 : 1) - P.vx) * (1 - Math.exp(-(P.on ? 14 : 8) * dt)); if (ax) P.face = ax;
+  P.buf -= dt; P.coy = P.on ? .11 : P.coy - dt;
+  if (P.buf > 0) {
+    if (P.coy > 0) { P.vy = JUMP; P.on = P.duck = false; P.coy = P.buf = 0; Sound.jump(); burst(P.x, P.y, 6, WET, 2.5); }
+    else if (P.air > 0) { P.vy = JUMP * .88; P.air = 0; P.buf = 0; hero.flap(); Sound.flap(); burst(P.x, P.y + .6, 10, ['#35c8ff', '#c04bff', '#ff4fae', '#4ff0b8', '#ffffff'], 3); }
+  }
+  if (!In.j && P.vy > 6) P.vy -= 40 * dt; P.x = clamp(P.x + P.vx * dt, xL(), xR());
+  if (!P.on) { P.vy = Math.max(-17, P.vy - GRAV * dt); P.y += P.vy * dt; if (P.y <= G.y0) { P.y = G.y0; P.vy = 0; P.on = true; P.air = 1; hero.landed(); Sound.land(); burst(P.x, P.y, 7, WET, 2.4); } }
+  if (P.on && P.x > goalX()) {
+    if (G.got || owned.has(G.lvl)) win(); else if ((G.nag -= dt) <= 0) { G.nag = 4; say('Go back and dodge a bolt first!', 2.2); Sound.tick(); }
+  }
+}
+
+/* Pelin kulku */
+let hint = [], wait = 0, next = null, sayT = 0, secs = 0, shown = 0;
+const later = (s, f) => { wait = s; next = f; }, title = () => `<b>${FIRST + G.lvl + 1}</b> ${cfg().name}`;
+function say(s, d = 1.7) { $('say').firstElementChild.innerHTML = s; $('say').classList.add('on'); $('say').classList.toggle('hint', s.length > 30); sayT = d; }
+function save() { if (G.score > best) { best = G.score; try { localStorage.setItem('wizard-adventures.best', best); } catch (e) {} } }
+function die(why) {
+  G.lives--; hud(); if (why === 'zap') { Sound.zap(); say('Ouch!', 1); } else { Sound.fall(); say("Time's up!", 1.6); } burst(P.x, P.y + .8, 36, WET.concat('#ffc21f', BOLT), 8); hero.root.visible = false; G.state = 'dead';
+  later(1, () => { if (G.lives > 0) { if (why === 'time') begin(); else { spawn(); G.state = 'play'; hud(); } } else { G.state = 'over'; Sound.over(); save(); card(why === 'time' ? "Time's up" : 'Struck by lightning', `You reached level ${FIRST + G.lvl + 1} with ${G.score} points. Your best is ${best}.`, 'Retry level', true); } });
+}
+let gemsOn = false; function hideGems(on) { gemsOn = on; $('gems').classList.toggle('on', on); if (!on) document.documentElement.style.setProperty('--say', '0px'); }
+function gemRow(list) {
+  const e = $('gems'), s = Math.min(26, (innerWidth - 44) / Math.min(12, Math.max(1, list.length)) / 1.64); e.style.setProperty('--s', s + 'px'); e.innerHTML = list.map(i => `<i class="${i === G.lvl ? 'now' : ''}" style="--a:${glow(i)[0]};--b:${glow(i)[1]}"></i>`).join('');
+  e.setAttribute('aria-label', `${list.length} glows still missing in this chapter`); const y = $('hud').getBoundingClientRect().bottom + 10; e.style.top = y + 'px'; document.documentElement.style.setProperty('--say', y + s + 40 + 'px');
+}
+function showGems() { if (Math.abs(P.x - startX()) > 1.2 || !P.on) G.fresh = false; if (G.state === 'win') return; const on = G.state === 'play' && !!missing().length && (G.fresh || P.x > goalX()); if (on !== gemsOn) { if (on) gemRow(missing()); hideGems(on); } }
+function evaporate() { // pallo paisuu, hajoaa pikseleiksi ja nousee höyrynä; muut liukuvat vierekkäin
+  const e = $('gems').querySelector('.now'); if (!e) return; const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, s = b.width; Sound.charm(); e.classList.remove('now'); if (calm) { e.remove(); return; }
+  for (let i = 0; i < 44; i++) { const m = i % 3 === 0, w = document.createElement('div'), z = m ? rnd(s * .7, s * 1.5) : rnd(3, 8), a = rnd(0, 6.28), d = rnd(.4, 2.6) * s, col = SPARK()[i % 4]; w.className = 'wisp'; w.style.cssText = `width:${z}px;height:${z}px;background:${m ? `radial-gradient(circle,${col}cc,${col}00 68%)` : col}`; document.body.append(w);
+    const p = (dx, dy, k) => `translate(${x + dx - z / 2}px,${y + dy - z / 2}px) scale(${k})`, up = m ? rnd(1.2, 3.4) * s : rnd(-.6, 1.6) * s;
+    w.animate([{ transform: p(0, 0, .3), opacity: 0 }, { transform: p(Math.cos(a) * d * .6, Math.sin(a) * d * .5, 1), opacity: 1, offset: .25 }, { transform: p(Math.cos(a) * d + rnd(-9, 9), Math.sin(a) * d * .6 - up, m ? 2 : .4), opacity: 0 }], { duration: rnd(900, 1700), delay: m ? rnd(120, 420) : 200, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'both' }).onfinish = () => w.remove(); }
+  e.animate([{ transform: 'scale(1)', filter: 'none', opacity: 1 }, { transform: 'scale(1.9)', filter: 'brightness(1.6)', opacity: 1, offset: .35 }, { transform: 'scale(2.6) translateY(-30%)', filter: 'blur(6px)', opacity: 0 }], { duration: 750, fill: 'forwards', easing: 'ease-out' })
+    .onfinish = () => { const mg = parseFloat(getComputedStyle(e).marginLeft); e.animate([{ width: s + 'px', marginLeft: mg + 'px', marginRight: mg + 'px' }, { width: 0, marginLeft: 0, marginRight: 0 }], { duration: 420, easing: 'ease-in-out', fill: 'forwards' }).onfinish = () => { e.remove(); if (!$('gems').children.length) hideGems(false); }; };
+}
+function win() {
+  if (missing().length) { gemRow(missing()); hideGems(true); if (!owned.has(G.lvl)) { owned.add(G.lvl); G.evap = .7; } }
+  G.score += 200 + 2 * Math.floor(Math.max(0, limit() - G.time)); G.state = 'win'; P.vx = 0; P.duck = false; for (const b of bolts) if (b.on) { b.on = false; burst(b.x, b.y, 14, BOLT, 4); } hud(); save(); Sound.win(); Sound.steam(); say('Made it!', 1.9); hint = [];
+  later(END, () => { const m = missing(); if (m.length) { G.lvl = m.find(i => i > G.lvl) ?? m[0]; begin(); return; } hideGems(false); G.state = 'done'; hero.root.visible = false; card('To be continued', `You crossed the old wall with ${G.score} points. More walking adventures are on their way.`, 'Walk again', true); });
+}
+function begin() {
+  Object.assign(G, { time: 0, got: 0, fresh: true, nag: 0, evap: 0 }); boltN = 0; for (const o of orbs) { o.on = false; o.show = 0; } hideGems(false); tint(); scene2(); spawn(); Sound.music(cfg().music); Sound.rain(false); G.state = 'play'; hud();
+  hint = [...cfg().tips]; if (G.lvl) say(title()); else { hint.unshift(title()); say('<b>Chapter 2</b> Walking adventures', 2.2); } document.activeElement?.blur?.();
+}
+
+/* Pistelaskuri ja kello ZX Spectrumin merkeillä */
+const ZX = { 0: '003C464A52623C00', 1: '0018280808083E00', 2: '003C42023C407E00', 3: '003C420C02423C00', 4: '00081828487E0800', 5: '007E407C02423C00', 6: '003C407C42423C00', 7: '007E020408101000', 8: '003C423C42423C00', 9: '003C42423E023C00', S: '003C403C02423C00', C: '003C424040423C00', O: '003C424242423C00', R: '007C42427C444200', E: '007E407C40407E00', H: '0042427E42424200', I: '003E080808083E00', ':': '0000001000001000' };
+function zx() {
+  const c = $('score'), k = $('clock').getContext('2d'); let g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 108, 22);
+  const put = (s, x, y, col) => { g.fillStyle = col; [...s].forEach((ch, i) => { const b = ZX[ch]; for (let r = 0; r < 8; r++) { const v = parseInt(b.substr(r * 2, 2), 16); for (let j = 0; j < 8; j++) if (v >> 7 - j & 1) g.fillRect(x + i * 8 + j, y + r, 1, 1); } }); }, n = v => String(Math.min(999999, v | 0)).padStart(6, '0');
+  put('SCORE', 6, 2, '#00ffff'); put(n(shown), 54, 2, shown < G.score ? '#ffff00' : '#ffffff'); put('HI', 30, 12, '#ff00ff'); put(n(Math.max(best, shown)), 54, 12, '#00ff00');
+  const t = Math.max(0, Math.ceil(limit() - G.time)); g = k; g.clearRect(0, 0, 32, 8); put(`${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`, 0, 0, t <= 20 ? t % 2 ? '#ff3b30' : '#ffffff' : '#ffff00'); secs = t; c.setAttribute('aria-label', `Score ${G.score}, best ${Math.max(best, G.score)}`);
+}
+function hud() {
+  zx(); $('lives').innerHTML = [0, 1, 2].map(i => `<i class="${i < G.lives ? '' : 'off'}"></i>`).join(''); $('lives').setAttribute('aria-label', `${G.lives} lives`);
+  $('orbs').innerHTML = orbs.map((_, i) => `<i class="${i < G.got ? 'got' : ''}"></i>`).join(''); $('orbs').setAttribute('aria-label', `${G.got} of ${NO} crystal balls`);
+  $('touch').classList.toggle('on', G.state === 'play' || G.state === 'dead' || G.state === 'win'); tell({ wiz: 'state', lvl: FIRST + G.lvl, score: G.score, lives: Math.max(1, G.lives) });
+}
+const KEYS = () => document.body.classList.contains('touch') ? 'Walk with the arrows on the left. On the right are duck and jump.' : 'Walk with the arrow keys or A and D. Jump with space, duck with the down arrow or S. P pauses.';
+function card(h, p, go, alt) { $('ttl').textContent = h; $('txt').textContent = p; $('go').textContent = go; $('alt').hidden = !alt; $('keys').textContent = KEYS(); $('keys').hidden = G.state === 'over' || G.state === 'done'; $('panel').hidden = false; hud(); $('go').focus({ preventScroll: true }); }
+function pause() { if (G.state !== 'play') return; G.state = 'pause'; Sound.sleep(true); card('Paused', 'The wall has stood here for centuries. It can wait.', 'Continue', true); }
+function press() {
+  Sound.start(); Sound.sleep(false); $('hud').hidden = false; $('panel').hidden = true; In.l = In.r = In.j = In.d = 0; if (G.state === 'pause') { G.state = 'play'; hud(); document.activeElement?.blur?.(); return; }
+  next = null; if (G.state === 'over') Object.assign(G, { lives: 3, score: 0 }); else if (G.state === 'done') { owned.clear(); G.lvl = 0; G.lives = 3; } begin();
+}
+const leave = d => { Sound.sleep(true); tell({ wiz: 'back', on: Sound.on, ...d }); }; // takaisin lukuun 1
+$('go').onclick = press; $('alt').onclick = () => { if (inside) leave({}); else { owned.clear(); Object.assign(G, { lvl: 0, score: 0, lives: 3, state: 'new' }); press(); } }; $('pause').onclick = pause;
+const icon = () => $('mute').innerHTML = `<svg viewBox="0 0 20 20"><path d="M2 7h4l5-4v14l-5-4H2z"/><path d="${Sound.on ? 'M13 6q4 4 0 8M15.5 3.5q7 6.5 0 13' : 'M13 7l6 6M19 7l-6 6'}" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
+$('mute').onclick = e => { Sound.toggle(); icon(); e.currentTarget.blur(); }; icon();
+
+/* Salainen koodi "pick": F1– vie tämän luvun tasoille, vaihto + F1–F12 takaisin lukuun 1 */
+let typed = '', picker = false;
+addEventListener('keydown', e => {
+  if (G.state === 'load' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; const f = /^F(\d+)$/.exec(e.key), n = f && +f[1] - 1;
+  if (picker && f && n < 12) { e.preventDefault(); if (e.shiftKey) { if (inside) leave({ lvl: n, score: G.score, lives: Math.max(1, G.lives) }); } else if (LEVELS[n]) { G.lvl = n; if (G.lives < 1) Object.assign(G, { lives: 3, score: 0 }); G.state = 'new'; press(); } return; }
+  if (e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-4); if (typed === 'pick') { picker = true; typed = ''; if (G.state === 'pause') press(); hint = []; say(`F1: level ${FIRST + 1}, Shift+F1–F12: levels 1–12`, 3); }
+});
+
+/* Ohjaus */
+const MAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'j', KeyW: 'j', Space: 'j', ArrowDown: 'd', KeyS: 'd' }, jump = () => { In.j = 1; P.buf = .13; };
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return; const k = MAP[e.code]; if (e.code === 'KeyM' && !e.repeat) $('mute').click();
+  if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) { if (G.state === 'pause') press(); else pause(); return; }
+  if (!k || G.state !== 'play' && G.state !== 'dead' && G.state !== 'win') return; e.preventDefault(); Sound.start(); if (e.repeat) return; k === 'j' ? jump() : In[k] = 1;
+});
+addEventListener('keyup', e => { const k = MAP[e.code]; if (k) In[k] = 0; });
+addEventListener('blur', () => { In.l = In.r = In.j = In.d = 0; }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.body.classList.add('touch'); if (G.state === 'play') Sound.start(); });
+const pad = $('pad'), [pl, pr] = pad.children, steer = e => { const b = pad.getBoundingClientRect(), r = e.clientX > b.left + b.width / 2; In.l = +!r; In.r = +r; pl.classList.toggle('on', !r); pr.classList.toggle('on', r); }, let0 = () => { In.l = In.r = 0; pl.classList.remove('on'); pr.classList.remove('on'); };
+pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); steer(e); }); pad.addEventListener('pointermove', e => { if (pad.hasPointerCapture(e.pointerId)) steer(e); }); for (const n of ['pointerup', 'pointercancel']) pad.addEventListener(n, let0);
+for (const [id, k, f] of [['jump', 'j', jump], ['duck', 'd', () => { In.d = 1; }]]) { const b = $(id); b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); f(); b.classList.add('on'); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { In[k] = 0; b.classList.remove('on'); }); }
+addEventListener('contextmenu', e => e.preventDefault());
+
+/* Piirto */
+let puffT = 0;
+function draw(dt) {
+  const moving = G.state !== 'pause', live = moving ? dt : 0; U.t.value += live * (calm ? .35 : 1); U.flash.value *= Math.exp(-7 * dt); let near = null;
+  for (const b of bolts) { b.halo.visible = b.arc.visible = b.lit.visible = b.on; if (!b.on) continue; if (moving && (b.f -= dt) <= 0) { b.f = rnd(.03, .07); b.arc.material.map = ARCS[Math.random() * 8 | 0]; b.arc.material.rotation = rnd(0, 6.28); b.k = rnd(.92, 1.12); }
+    b.arc.position.set(b.x, b.y, .5); b.arc.scale.setScalar(1.95 * b.k); b.halo.position.set(b.x, b.y, .3); b.halo.scale.setScalar(2.5 * b.k); b.halo.material.opacity = .62; b.lit.position.set(b.x, G.y0 + .02, .35); b.lit.scale.set(3.2, .7, 1); b.lit.material.opacity = b.hi ? .22 : .5; if (!near || Math.abs(b.x - P.x) < Math.abs(near.x - P.x)) near = b; }
+  if (near) { lamp.position.set(near.x, near.y, 1.6); lamp.intensity = 2.2 * near.k; } else lamp.intensity = 0; // salama valaisee velhoa
+  for (const o of orbs) { if (o.show > 0) { o.show -= live; o.y += live * 1.1; } o.m.visible = o.on || o.show > 0; if (!o.m.visible) continue; o.m.scale.setScalar(o.on ? Math.min(1, .3 + o.age * 5) : .9 * Math.min(1, o.show * 3)); o.m.position.set(o.x, o.y, o.on ? .15 : .9); o.ball.rotation.y = G.t * .7; }
+  puffs.forEach((p, i) => { if (p.l > 0) { p.l -= live; p.vy -= 13 * live; p.x += p.vx * live; p.y += p.vy * live; } const s = p.l > 0 ? p.s * Math.min(1, p.l * 3) : 0; dummy.position.set(p.x || 0, p.y || 0, p.z || 0); dummy.scale.setScalar(s || 1e-5); dummy.updateMatrix(); puffM.setMatrixAt(i, dummy.matrix); }); puffM.instanceMatrix.needsUpdate = true;
+  if (moving) hero.update(dt, { vx: P.vx * 7.2 / RUN, vy: P.on ? 0 : P.vy, ground: P.on, face: P.face, cheer: G.state === 'win' || G.state === 'done', menu: G.state === 'load', duck: P.duck });
+  const q = G.state === 'win' ? clamp((END - wait - .55) / 1.35, 0, 1) : 0; hero.fade(q); // lopussa velho hajoaa pikseleiksi ja kohoaa höyrynä
+  if (moving && (puffT -= dt) < 0) { puffT = .05;
+    if (G.state === 'win' && wait > .9 && wait < END - .3) { puffT = .03; puff(P.x + rnd(-.45, .45), P.y + rnd(.1, 1.2) + q * 1.4, ['#ffffff', '#fff0e6', '#ffd0ae'][Math.random() * 3 | 0], rnd(.8, 1.7), rnd(1, 1.8), 2.6); }
+    else if (G.state === 'play' && G.got) { puffT = .15; puff(rnd(goalX(), G.W / 2), G.y0 + .1, Math.random() < .5 ? '#ffffff' : tone[1], rnd(.6, 1.1), rnd(1, 1.7), 1.3); } } // maali höyryää, kun tie on auki
+  for (const p of steam) { p.m.visible = p.l > 0; if (p.l <= 0) continue; p.l -= live; p.y += p.up * live; p.x += (p.vx + Math.sin(p.ph + p.l * 3) * .5) * live; const k = clamp(p.l / p.max, 0, 1); p.m.position.set(p.x, p.y, 1.2); p.m.scale.setScalar(p.size * (1.9 - k)); p.m.material.opacity = p.a * Math.min(1, (1 - k) * 6) * k; }
+  hero.root.scale.set(SIZE * (1 - q * .3), SIZE * (1 + q * .7), SIZE * (1 - q * .3)); hero.root.position.set(P.x + Math.sin(q * 7) * .12 * q, P.y + q * q * 1.9, .25); if (G.state === 'play') hero.root.visible = P.safe <= 0 || G.time < 1.4 || Math.sin(P.safe * 30) > -.3;
+  const up = clamp((P.y - G.y0) / 4, 0, 1); shadow.visible = hero.root.visible && q < .05; shadow.position.set(P.x, G.y0 + .02, .1); shadow.scale.set(1.7 - up * .7, .42 - up * .2, 1); shadow.material.opacity = 1 - up * .7;
+  renderer.render(scene, cam);
+}
+let last = 0, acc = 0;
+function tick(dt) {
+  if (G.state !== 'pause') { acc += dt; while (acc >= 1 / 120) { step(1 / 120); acc -= 1 / 120; } }
+  if (next && G.state !== 'pause' && (wait -= dt) <= 0) { const f = next; next = null; f(); }
+  if (shown !== G.score) { shown = shown > G.score ? G.score : Math.min(G.score, shown + 5); zx(); }
+  if (sayT > 0 && (sayT -= dt) <= 0) { $('say').classList.remove('on'); if (hint.length && G.state === 'play') { const h = hint.shift(); say(h, h.length > 30 ? 3.4 : 1.6); } }
+  if (G.state !== 'load') showGems(); if (G.evap > 0 && G.state === 'win' && (G.evap -= dt) <= 0) evaporate();
+}
+function loop(now) { requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; tick(dt); draw(dt); }
+for (const o of [...orbs, ...bolts]) { o.x = o.y = 0; } resize(); spawn(); tint();
+addEventListener('message', e => { const d = e.data; if (e.source !== parent || !d || d.wiz !== 'start' || G.state !== 'load') return; Object.assign(G, { lvl: clamp((d.lvl | 0) - FIRST, 0, LEVELS.length - 1), score: Math.max(0, d.score | 0), lives: clamp(d.lives | 0, 1, 3) }); shown = G.score; picker = !!d.picker; if (d.on === false) { Sound.toggle(); icon(); } press(); });
+if (inside) tell({ wiz: 'ready' }); else card('Walking adventures', 'Walk along the wall to the far right. Jump over the ball lightning and duck under the high ones, and they turn into crystal balls.', 'Play', false);
+window.walkGame = { G, P, In, bolts, orbs, tick, draw, jump, press, owned, U };
+requestAnimationFrame(loop);
+}
