@@ -753,7 +753,7 @@ addEventListener('message', e => {
   if (!frame || e.source !== frame.contentWindow || !e.data) return; const d = e.data;
   if (d.wiz === 'ready') { frame.contentWindow.postMessage({ wiz: 'start', ...sub, on: Sound.on, picker }, '*'); frame.focus(); }
   if (d.wiz === 'state') sub = { lvl: d.lvl | 0, score: d.score | 0, lives: d.lives | 0 };
-  if (d.wiz === 'back') { frame.remove(); frame = sub = null; try { best = Math.max(best, +localStorage.getItem('wizard-adventures.best') || 0); } catch (x) {} if (d.on !== Sound.on) $('mute').click(); window.focus(); G.state = 'over'; if (d.lvl == null) press(true); else { press(false); G.lvl = clamp(d.lvl | 0, 0, 23); G.score = d.score | 0; G.lives = clamp(d.lives | 0, 1, 3); begin(); } }
+  if (d.wiz === 'back') { frame.remove(); frame = sub = null; try { best = Math.max(best, +localStorage.getItem('wizard-adventures.best') || 0); } catch (x) {} if (d.on !== Sound.on) $('mute').click(); window.focus(); G.state = 'over'; if (d.lvl == null) press(true); else { upper = false; press(false); G.lvl = clamp(d.lvl | 0, 0, 23); G.score = d.score | 0; G.lives = clamp(d.lives | 0, 1, 3); begin(); } }
 });
 function press(again) {
   if (G.state === 'chapter' && !again) { openChapter({ score: G.score, lives: Math.max(1, G.lives) }); return; }
