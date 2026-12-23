@@ -6,7 +6,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, inside = pa
 /* Tasot. img = taustakuva ja sen koko, ground = kulkutason korkeus kuvassa (px), glow = pallojen oma hohto [sisä, ulko], time = aikaraja (s),
    bolts = pallosalamat: speed = nopeudet (yks/s), wait = väli (s), high = korkealla lentävien osuus. */
 const FIRST = 24, LEVELS = [
-  { name: 'The old wall', music: 'music-2.mp3', img: WALL, size: [1344, 756], ground: 429, glow: ['#ff4fb4', '#ff8f1a'], time: 90, bolts: { speed: [4.5, 12], wait: [.75, 1.7], high: .38 },
+  { name: 'The old wall', music: 'music-4.mp3', img: WALL, size: [1344, 756], ground: 429, glow: ['#ff4fb4', '#ff8f1a'], time: 90, bolts: { speed: [4.5, 12], wait: [.75, 1.7], high: .38 },
     tips: ['Jump over the lightning, duck under the high ones.', 'A dodged bolt becomes a crystal ball. Step back and grab it!'] }
 ];
 const NO = 6, END = 3, SIZE = .82, GRAV = 29, RUN = 4.8, JUMP = 14.6, LOW = .52, HIGH = 1.88, WET = ['#ffffff', '#e8dcc4', '#b9a58a'], BOLT = ['#ffffff', '#cfe4ff', '#8fb4ff', '#b48cff'];
