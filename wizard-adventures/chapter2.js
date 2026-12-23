@@ -4,10 +4,10 @@ const $ = id => document.getElementById(id), T = THREE, rnd = (a, b) => a + Math
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, inside = parent !== window, tell = m => { if (inside) parent.postMessage(m, '*'); };
 
 /* Tasot. img = taustakuva ja sen koko, ground = kulkutason korkeus kuvassa (px), glow = pallojen oma hohto [sisä, ulko], time = aikaraja (s),
-   bolts = pallosalamat: speed = nopeudet (yks/s), wait = väli (s), high = korkealla lentävien osuus. */
+   bolts = pallosalamat: speed = nopeudet (yks/s), wait = väli (s), high = korkealla lentävien osuus, every = joka monesko väistetty muuttuu kristallipalloksi. */
 const FIRST = 24, LEVELS = [
-  { name: 'The old wall', music: 'music-4.mp3', img: WALL, size: [1344, 756], ground: 429, glow: ['#ff4fb4', '#ff8f1a'], time: 90, bolts: { speed: [4.5, 12], wait: [.75, 1.7], high: .38 },
-    tips: ['Jump over the lightning, duck under the high ones.', 'A dodged bolt becomes a crystal ball. Step back and grab it!'] }
+  { name: 'The old wall', music: 'music-4.mp3', img: WALL, size: [1344, 756], ground: 429, glow: ['#ff4fb4', '#ff8f1a'], time: 90, bolts: { speed: [4.5, 12], wait: [.75, 1.7], high: .38, every: 3 },
+    tips: ['Jump over the lightning, duck under the high ones.', 'Every third dodged bolt becomes a crystal ball. Step back and grab it!'] }
 ];
 const NO = 6, END = 3, SIZE = .82, GRAV = 29, RUN = 4.8, JUMP = 14.6, LOW = .52, HIGH = 1.88, WET = ['#ffffff', '#e8dcc4', '#b9a58a'], BOLT = ['#ffffff', '#cfe4ff', '#8fb4ff', '#b48cff'];
 const G = { W: 30, H: 17, state: 'load', lvl: 0, lives: 3, score: 0, time: 0, t: 0, y0: 0, got: 0 }, P = { x: 0, y: 0, vx: 0, vy: 0, on: true, face: 1, air: 1, coy: 0, buf: 0, duck: false, safe: 0, z: .25 }, In = { l: 0, r: 0, j: 0, d: 0 };
@@ -102,7 +102,7 @@ function boltStep(b, dt) {
   if (b.x < P.x - .7) turn(b);
 }
 function turn(b) { // väistetty salama muuttuu kristallipalloksi; korkealta pudonnut lentää pari askelta velhon taakse
-  b.on = false; G.score += 50; const o = G.got + orbs.filter(o => o.on).length < NO && orbs.find(o => !o.on && o.show <= 0); burst(b.x, b.y, 22, [...BOLT, ...tone], 4.5); hud(); if (!o) return;
+  b.on = false; G.score += 50; const gem = ++G.dodged % cfg().bolts.every === 0, o = gem && G.got + orbs.filter(o => o.on).length < NO && orbs.find(o => !o.on && o.show <= 0); burst(b.x, b.y, o ? 24 : 14, o ? [...BOLT, ...tone] : BOLT, o ? 4.5 : 3); hud(); if (!o) return;
   Object.assign(o, { on: true, x: b.x, y: b.y, vx: b.hi ? -rnd(5.4, 6.8) : -rnd(2.6, 4), vy: b.hi ? 1.2 : 2.6, age: 0 }); Sound.charm();
 }
 function orbStep(o, dt) {
@@ -124,7 +124,7 @@ function step(dt) {
   if (!In.j && P.vy > 6) P.vy -= 40 * dt; P.x = clamp(P.x + P.vx * dt, xL(), xR());
   if (!P.on) { P.vy = Math.max(-17, P.vy - GRAV * dt); P.y += P.vy * dt; if (P.y <= G.y0) { P.y = G.y0; P.vy = 0; P.on = true; P.air = 1; hero.landed(); Sound.land(); burst(P.x, P.y, 7, WET, 2.4); } }
   if (P.on && P.x > goalX()) {
-    if (G.got || owned.has(G.lvl)) win(); else if ((G.nag -= dt) <= 0) { G.nag = 4; say('Go back and dodge a bolt first!', 2.2); Sound.tick(); }
+    if (G.got || owned.has(G.lvl)) win(); else if ((G.nag -= dt) <= 0) { G.nag = 4; say('Go back and dodge bolts for a crystal ball!', 2.2); Sound.tick(); }
   }
 }
 
@@ -157,7 +157,7 @@ function win() {
   later(END, () => { const m = missing(); if (m.length) { G.lvl = m.find(i => i > G.lvl) ?? m[0]; begin(); return; } hideGems(false); G.state = 'done'; hero.root.visible = false; card('To be continued', `You crossed the old wall with ${G.score} points. More walking adventures are on their way.`, 'Walk again', true); });
 }
 function begin() {
-  Object.assign(G, { time: 0, got: 0, fresh: true, nag: 0, evap: 0 }); boltN = 0; for (const o of orbs) { o.on = false; o.show = 0; } hideGems(false); tint(); scene2(); spawn(); Sound.music(cfg().music); Sound.rain(false); G.state = 'play'; hud();
+  Object.assign(G, { time: 0, got: 0, dodged: 0, fresh: true, nag: 0, evap: 0 }); boltN = 0; for (const o of orbs) { o.on = false; o.show = 0; } hideGems(false); tint(); scene2(); spawn(); Sound.music(cfg().music); Sound.rain(false); G.state = 'play'; hud();
   hint = [...cfg().tips]; if (G.lvl) say(title()); else { hint.unshift(title()); say('<b>Chapter 2</b> Walking adventures', 2.2); } document.activeElement?.blur?.();
 }
 
@@ -243,7 +243,7 @@ function tick(dt) {
 function loop(now) { requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; tick(dt); draw(dt); }
 for (const o of [...orbs, ...bolts]) { o.x = o.y = 0; } resize(); spawn(); tint();
 addEventListener('message', e => { const d = e.data; if (e.source !== parent || !d || d.wiz !== 'start' || G.state !== 'load') return; Object.assign(G, { lvl: clamp((d.lvl | 0) - FIRST, 0, LEVELS.length - 1), score: Math.max(0, d.score | 0), lives: clamp(d.lives | 0, 1, 3) }); shown = G.score; picker = !!d.picker; if (d.on === false) { Sound.toggle(); icon(); } press(); });
-if (inside) tell({ wiz: 'ready' }); else card('Walking adventures', 'Walk along the wall to the far right. Jump over the ball lightning and duck under the high ones, and they turn into crystal balls.', 'Play', false);
+if (inside) tell({ wiz: 'ready' }); else card('Walking adventures', 'Walk along the wall to the far right. Jump over the ball lightning and duck under the high ones, and every third one you dodge turns into a crystal ball.', 'Play', false);
 window.walkGame = { G, P, In, bolts, orbs, tick, draw, jump, press, owned, U };
 requestAnimationFrame(loop);
 }
