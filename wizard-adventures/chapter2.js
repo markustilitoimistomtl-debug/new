@@ -8,15 +8,16 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, inside = pa
 const FIRST = 24, LEVELS = [
   { name: 'The old wall', music: 'music-4.mp3', img: WALL, size: [1344, 756], ground: 429, glow: ['#ff4fb4', '#ff8f1a'], time: 90, bolts: { speed: [4.5, 12], wait: [.75, 1.7], high: .38, every: 3 },
     tips: ['Jump over the lightning, duck under the high ones.', 'Every third dodged bolt becomes a crystal ball. Step back and grab it!'] },
-  null, // taso 26 on vielä tekemättä
+  { name: 'Ridge run', music: 'music-4.mp3', img: RIDGE_IMG, size: [2608, 956], ground: 628, scroll: 'ridge', sky: RIDGE_SKY, hz: .7, pal: ['#ffd9b0', '#5b86dc', '#49cdbb', '#ffe9b8', '#8f6be8', '#ff8f8a'], balls: 3, glow: ['#ff5a3d', '#ffd23f'], time: 180, bolts: { speed: [5, 9.5], wait: [1.3, 2.5], high: .3, every: 3 },
+    tips: ['Dodged bolts turn into stones. Every third is a crystal ball!', 'Stand on a stone and the low bolts pass under you.'] },
   { name: 'Snow globe', music: 'music-2.mp3', globe: true, zoom: 1.2, balls: 2, glow: ['#c8ff3d', '#2fd6ff'], time: 180, wet: ['#ffffff', '#e6f1ff', '#bcd6f7'],
     tips: ['Walk through the snow twice to clear it.', 'A crystal ball turns up when all the snow is gone.'] },
   { name: 'Around the dome', music: 'music-2.mp3', globe: true, ring: true, zoom: 1.2, balls: 3, glow: ['#ffe14d', '#9b5cff'], time: 180, wet: ['#ffffff', '#e6f1ff', '#bcd6f7'], bolts: { speed: [7, 10.5], wait: [1.8, 3.2], high: .35, every: 3 },
     tips: ['Keep running and go all the way around the dome!', 'Every third dodged bolt becomes a crystal ball. Clear the snow too!'] },
-  { name: 'Jack Frost', music: 'music-3.mp3', img: FROST_IMG, size: [3200, 941], ground: 806, scroll: true, balls: 3, glow: ['#3dffd0', '#ff4fb4'], time: 180, wet: ['#ffffff', '#e6f1ff', '#bcd6f7'],
+  { name: 'Jack Frost', music: 'music-3.mp3', img: FROST_IMG, size: [3200, 941], ground: 806, scroll: 'frost', sky: FROST_SKY, hz: .36, pal: ['#1c4f86', '#0b1238', '#2fdc9c', '#93ffd0', '#2f78e0', '#8a62f5'], balls: 3, glow: ['#3dffd0', '#ff4fb4'], time: 180, wet: ['#ffffff', '#e6f1ff', '#bcd6f7'],
     tips: ['Dig up ice blocks and carry them to the far right.', 'Six blocks make the stairs. Find a crystal ball too!'] }
 ];
-const scroll = () => !!cfg().scroll;
+const scroll = () => !!cfg().scroll, area = () => cfg().scroll === 'ridge' ? ridge : frost; // vieritettävä taso ja sen oma tiedosto
 const ring = () => !!cfg().ring, lap = () => Globe.path(G.W, G.H).L, M = (x, y) => ring() ? Globe.path(G.W, G.H).at(x, y) : [x, y, 0], off = (a, b) => { if (!ring()) return a - b; const L = lap(); return ((a - b) % L + 1.5 * L) % L - L / 2; }; // tasolla 28 x = matka lasin pintaa pitkin ja y = korkeus pinnasta; M muuttaa ne maailman koordinaateiksi
 const NO = 6, END = 3, SIZE = .82, GRAV = 29, RUN = 4.8, JUMP = 14.6, LOW = .52, HIGH = 1.88, WET = ['#ffffff', '#e8dcc4', '#b9a58a'], BOLT = ['#ffffff', '#cfe4ff', '#8fb4ff', '#b48cff'];
 const G = { snow: 0, round: 0, W: 30, H: 17, state: 'load', lvl: 0, lives: 3, score: 0, time: 0, t: 0, y0: 0, got: 0 }, P = { x: 0, y: 0, vx: 0, vy: 0, on: true, face: 1, air: 1, coy: 0, buf: 0, duck: false, safe: 0, z: .25 }, In = { l: 0, r: 0, j: 0, d: 0 };
@@ -29,14 +30,23 @@ try { renderer = new T.WebGLRenderer({ canvas: $('c'), antialias: true, powerPre
 catch (e) { $('panel').hidden = false; $('txt').textContent = 'This game needs WebGL. Try another browser or turn on hardware acceleration.'; $('go').hidden = true; throw e; }
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 1, 200), world = new T.Group(); scene.add(world);
 const lamp = new T.PointLight('#9fc0ff', 0, 8, 1.6), sun = new T.DirectionalLight('#ffe9cf', .6); sun.position.set(6, 9, 9); scene.add(new T.HemisphereLight('#fff6e8', '#8a7560', .68), sun, lamp);
-const U = { img: { value: null }, fit: { value: new T.Vector2(1, 1) }, t: { value: 0 }, air: { value: 1 }, dx: { value: 0 }, flash: { value: 0 } };
+const U = { img: { value: null }, fit: { value: new T.Vector2(1, 1) }, t: { value: 0 }, air: { value: 1 }, dx: { value: 0 }, sk: { value: 0 }, hz: { value: 0 }, cx: { value: 0 }, asp: { value: 1 }, mask: { value: null }, pal: { value: Array.from({ length: 6 }, () => new T.Color()) }, flash: { value: 0 } };
 const back = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}', fragmentShader: `
-  precision highp float;uniform sampler2D img;uniform vec2 fit;uniform float t,flash,air,dx;varying vec2 v;
+  precision highp float;uniform sampler2D img;uniform vec2 fit;uniform float t,flash,air,dx,sk,hz,cx,asp;uniform sampler2D mask;uniform vec3 pal[6];varying vec2 v;
   float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
   float fb(vec2 p){return vn(p)*.55+vn(p*2.1+4.)*.3+vn(p*4.3+9.)*.15;}
+  // Revontulet kuten luvun 1 tasoilla: pehmeitä verhoja, jotka elävät hitaasti
+  vec3 glow(float x,float y){
+    vec3 c=mix(pal[0],pal[1],smoothstep(-.05,1.05,y+.07*sin(x*.8+t*.09)));
+    for(int i=0;i<4;i++){float k=float(i);
+      float w=vn(vec2(x*.75+k*7.3-t*.035,t*.07+k*3.)),yc=.02+k*.21+.13*sin(x*(.7+k*.17)+t*(.10+k*.025)+k*2.1)+.24*(w-.5)+.045*sin(x*(3.1+k*.6)+t*.21+k*4.)+.02*sin(x*7.3-t*.17+k),d=y-yc;
+      float band=smoothstep(-.06,.04,d)*exp(-max(d,0.)*(2.9+k*.4)),fx=x+d*.12*sin(t*.07+k),ray=.12+1.25*smoothstep(.12,.9,vn(vec2(fx*5.5+k*9.+w*2.,t*.16+k)))*(.45+.95*vn(vec2(fx*19.+w*4.,t*.12+k*5.))),pulse=.7+.3*sin(t*.23+k*1.9+x*.4);
+      vec3 q=i==0?pal[2]:i==1?pal[3]:i==2?pal[4]:pal[5];c=mix(c,q,min(1.,band*ray*pulse*1.15));}
+    return c+(h2(gl_FragCoord.xy)-.5)/160.;}
   void main(){
-    vec2 c=(v-.5)*fit+.5;c.x+=dx;vec3 g=texture2D(img,c).rgb;float y=1.-c.y;
+    vec2 c=(v-.5)*fit+.5;c.x+=dx;vec3 g=texture2D(img,c).rgb;if(sk>.5)g=mix(g,mix(glow((v.x-.5)*asp*1.3+cx,(v.y-hz)/(1.-hz)*.95),g,.2),texture2D(mask,c).r); // kuvan taivas 20 %, takana revontulet
+    float y=1.-c.y;
     float cl=smoothstep(.42,.8,fb(vec2(c.x*3.2-t*.018,y*11.+t*.004)));
     g=mix(g,vec3(.93,.90,.87),air*cl*.55*smoothstep(.17,.03,y)); // pilvet taivaalla
     float fog=smoothstep(.48,.85,fb(vec2(c.x*4.-t*.026+3.,y*15.)));g=mix(g,vec3(.80,.79,.79),air*fog*.34*smoothstep(.08,.15,y)*smoothstep(.31,.2,y)); // usvaa vuorilla
@@ -78,12 +88,13 @@ const steam = Array.from({ length: 60 }, () => { const m = new T.Sprite(new T.Sp
 function puff(x, y, col, size, life, up) { const p = steam[si = (si + 1) % steam.length]; Object.assign(p, { x, y, l: life, max: life, size, vx: rnd(-.5, .5), up: up * rnd(.7, 1.3), ph: rnd(0, 6.28), a: rnd(.45, .85) }); p.m.material.color.set(col); }
 
 /* Koko: koko matka mahtuu ruudulle, kuva ei vieri */
-const texs = {}; function scene2() {
-  const c = cfg(); U.air.value = c.globe || c.scroll ? 0 : 1; frost.group.visible = !!c.scroll; U.dx.value = 0; if (!c.scroll) { G.cam = 0; world.position.x = 0; } snowF.visible = snowB.visible = flakes.visible = !!c.globe; Globe.ring = !!c.ring; Globe.pk = ''; document.body.classList.toggle('mid', !!(c.ring || c.scroll)); if (c.globe) { globeScene(); return; }
+const texs = {}, pic = (k, src, wrap) => { if (texs[k]) return texs[k]; const x = texs[k] = new T.Texture(), i = new Image(); x.minFilter = T.LinearFilter; x.generateMipmaps = false; if (wrap) x.wrapS = T.RepeatWrapping; i.onload = () => { x.image = i; x.needsUpdate = true; }; i.src = src; return x; };
+function scene2() {
+  const c = cfg(); U.air.value = c.globe || c.scroll ? 0 : 1; frost.group.visible = c.scroll === 'frost'; ridge.group.visible = c.scroll === 'ridge'; U.sk.value = c.sky ? 1 : 0; U.asp.value = G.W / G.H; if (c.sky) { U.hz.value = c.hz; c.pal.forEach((p, i) => U.pal.value[i].set(p)); U.mask.value = pic('m' + G.lvl, c.sky, true); } U.dx.value = 0; if (!c.scroll) { G.cam = 0; world.position.x = 0; } snowF.visible = snowB.visible = flakes.visible = !!c.globe; Globe.ring = !!c.ring; Globe.pk = ''; document.body.classList.toggle('mid', !!(c.ring || c.scroll)); if (c.globe) { globeScene(); return; }
   const [iw, ih] = c.size, s = c.scroll ? G.H / ih : Math.max(G.W / iw, G.H / ih); U.fit.value.set(G.W / (iw * s), G.H / (ih * s)); G.y0 = (ih / 2 - c.ground) * s;
-  if (!texs[G.lvl]) { const x = texs[G.lvl] = new T.Texture(), i = new Image(); x.minFilter = T.LinearFilter; x.generateMipmaps = false; if (c.scroll) x.wrapS = T.RepeatWrapping; i.onload = () => { x.image = i; x.needsUpdate = true; }; i.src = c.img; } U.img.value = texs[G.lvl];
+  U.img.value = pic(G.lvl, c.img, !!c.scroll);
 }
-const xR = () => scroll() ? frost.F.len : ring() ? lap() / 2 : cfg().globe ? Globe.geo(G.W, G.H).half - .45 : G.W / 2 - .6, xL = () => scroll() ? 0 : -xR(), goalX = () => cfg().globe || scroll() ? 1e9 : G.W / 2 - 1.5, startX = () => scroll() ? G.sx || 2.2 : ring() ? .9 - Globe.geo(G.W, G.H).half : cfg().globe ? xL() + .3 : -G.W / 2 + (G.W > 22 ? 2.4 : 1.7);
+const xR = () => scroll() ? area().F.len : ring() ? lap() / 2 : cfg().globe ? Globe.geo(G.W, G.H).half - .45 : G.W / 2 - .6, xL = () => scroll() ? 0 : -xR(), goalX = () => cfg().globe || scroll() ? 1e9 : G.W / 2 - 1.5, startX = () => scroll() ? G.sx || 2.2 : ring() ? .9 - Globe.geo(G.W, G.H).half : cfg().globe ? xL() + .3 : -G.W / 2 + (G.W > 22 ? 2.4 : 1.7);
 function resize() {
   const w = innerWidth, h = innerHeight; if (!w || !h) return; Globe.ring = ring(); const a = w / h, was = xR(), y = G.y0, W = clamp(17 * a, 15, 36) * (cfg().zoom || 1);
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, w > 1500 ? 1.5 : 2)); renderer.setSize(w, h, false); G.W = W; G.H = W / a; cam.aspect = a; cam.position.set(0, 0, G.H / 2 / Math.tan(15 * Math.PI / 180)); cam.updateProjectionMatrix(); scene2();
@@ -106,6 +117,7 @@ function shoot(dt) {
 }
 const tall = () => P.duck ? 1.02 : 1.95;
 function boltStep(b, dt) {
+  if (scroll()) { ridge.bolt(b, dt); return; }
   if (ring()) { ringBolt(b, dt); return; }
   b.x -= b.v * dt; b.y = G.y0 + (b.hi ? HIGH : LOW) + Math.sin(G.t * 7 + b.ph) * .05; if (Math.random() < dt * 26) burst(b.x + .3, b.y + rnd(-.2, .2), 1, BOLT, 1.6);
   if (b.x < -G.W / 2 - 1.5) { b.on = false; return; } if (G.state !== 'play') return;
@@ -117,23 +129,23 @@ function turn(b) { // väistetty salama muuttuu kristallipalloksi; korkealta pud
   Object.assign(o, { on: true, float: false, x: b.x, y: b.y, vx: b.hi ? -rnd(5.4, 6.8) : -rnd(2.6, 4), vy: b.hi ? 1.2 : 2.6, age: 0 }); Sound.charm();
 }
 function orbStep(o, dt) {
-  o.age += dt; if (o.float) o.y = o.fy + Math.sin(o.age * 2.4) * .12; else { o.vy -= 16 * dt; o.x += o.vx * dt; o.y += o.vy * dt; const f = G.y0 + .39; if (o.y <= f) { o.y = f; if (o.vy < -2.5) { o.vy *= -.32; Sound.rung(); } else o.vy = 0; o.vx *= Math.exp(-7 * dt); } if (!ring() && o.x < xL() + .2) { o.x = xL() + .2; o.vx = Math.abs(o.vx) * .4; } }
-  if (G.state === 'play' && o.age > .22 && Math.abs(off(P.x, o.x)) < .78 && Math.abs(P.y + .7 - o.y) < 1.15) { o.on = false; o.show = 1.3; G.got++; G.score += 100; Sound.orb(G.got); burst(o.x, o.y, 26, SPARK(), 5); if (o.float) { hud(); globeGot(); return; } if (G.got === balls()) { G.score += 300; say('All crystal balls! +300', 1.7); Sound.ready(); } else say('Crystal ball!', 1.2); hud(); }
+  o.age += dt; if (o.float) o.y = o.fy + Math.sin(o.age * 2.4) * .12; else { o.vy -= 16 * dt; o.x += o.vx * dt; o.y += o.vy * dt; const f = G.y0 + .39; if (o.y <= f) { o.y = f; if (o.vy < -2.5) { o.vy *= -.32; Sound.rung(); } else o.vy = 0; o.vx *= Math.exp(-7 * dt); } if (!ring() && !scroll() && o.x < xL() + .2) { o.x = xL() + .2; o.vx = Math.abs(o.vx) * .4; } }
+  if (G.state === 'play' && o.age > .22 && Math.abs(off(P.x, o.x)) < .78 && Math.abs(P.y + .7 - o.y) < 1.15) { o.on = false; o.show = 1.3; G.got++; G.score += 100; Sound.orb(G.got); burst(o.x, o.y, 26, SPARK(), 5); if (o.float && cfg().globe) { hud(); globeGot(); return; } if (G.got === balls()) { G.score += 300; say('All crystal balls! +300', 1.7); Sound.ready(); } else say('Crystal ball!', 1.2); hud(); }
 }
 
 function step(dt) {
   G.t += dt; for (const b of bolts) if (b.on) boltStep(b, dt); for (const o of orbs) if (o.on) orbStep(o, dt);
   if (G.state !== 'play') return;
   G.time += dt; P.safe -= dt; if (Math.ceil(limit() - G.time) !== secs) { zx(); if (secs <= 10 && secs > 0) Sound.tick(); } if (G.time >= limit()) { die('time'); return; }
-  if (scroll()) frost.step(dt); else if (ring()) ringStep(dt); else if (cfg().globe) globeStep(dt); else shoot(dt);
+  if (scroll()) area().step(dt); else if (ring()) ringStep(dt); else if (cfg().globe) globeStep(dt); else shoot(dt);
   if (G.state !== 'play') return;
-  P.duck = P.on && !!In.d; const ax = In.r - In.l; P.vx += (ax * RUN * (P.duck ? .3 : 1) * (scroll() ? P.on ? frost.slow() : 1 : cfg().globe && P.on ? 1 - .5 * snowHere() : 1) - P.vx) * (1 - Math.exp(-(P.on ? 14 : 8) * dt)); if (ax) P.face = ax;
+  P.duck = P.on && !!In.d; const ax = In.r - In.l; P.vx += (ax * RUN * (P.duck ? .3 : 1) * (scroll() ? P.on ? area().slow() : 1 : cfg().globe && P.on ? 1 - .5 * snowHere() : 1) - P.vx) * (1 - Math.exp(-(P.on ? 14 : 8) * dt)); if (ax) P.face = ax;
   P.buf -= dt; P.coy = P.on ? .11 : P.coy - dt;
   if (P.buf > 0) {
     if (P.coy > 0) { P.vy = JUMP; P.on = P.duck = false; P.coy = P.buf = 0; Sound.jump(); burst(P.x, P.y, 6, wet(), 2.5); }
     else if (P.air > 0) { P.vy = JUMP * .88; P.air = 0; P.buf = 0; hero.flap(); Sound.flap(); burst(P.x, P.y + .6, 10, ['#35c8ff', '#c04bff', '#ff4fae', '#4ff0b8', '#ffffff'], 3); }
   }
-  if (!In.j && P.vy > 6) P.vy -= 40 * dt; let gy = G.y0; if (scroll()) gy = frost.move(dt); else P.x = ring() ? off(P.x + P.vx * dt, 0) : clamp(P.x + P.vx * dt, xL(), xR());
+  if (!In.j && P.vy > 6) P.vy -= 40 * dt; let gy = G.y0; if (scroll()) gy = area().move(dt); else P.x = ring() ? off(P.x + P.vx * dt, 0) : clamp(P.x + P.vx * dt, xL(), xR());
   if (!P.on) { P.vy = Math.max(-17, P.vy - GRAV * dt); P.y += P.vy * dt; if (P.vy <= 0 && P.y <= gy) { P.y = gy; P.vy = 0; P.on = true; P.air = 1; hero.landed(); Sound.land(); burst(P.x, P.y, 7, wet(), 2.4); } }
   if (P.on && P.x > goalX()) {
     if (G.got || owned.has(G.lvl)) win(); else if ((G.nag -= dt) <= 0) { G.nag = 4; say('Go back and dodge bolts for a crystal ball!', 2.2); Sound.tick(); }
@@ -170,8 +182,8 @@ function globeStep(dt) {
     if (o.on) { o.on = false; burst(o.x, o.y, 14, SPARK(), 3); if (Math.random() < .5) { hopT = rnd(.7, 1.7); return; } } place(o); hopT = rnd(1.4, 2.5);
   }
 }
-/* Taso 29 on omassa tiedostossaan frost.js */
-const frost = Frost({ T, G, P, world, rnd, clamp, burst, puff, canvasTex, orbs, cam, hero, Sound, SPARK, say: (...x) => say(...x), hud: () => hud(), die: w => die(w), win: () => win() });
+/* Tasot 29 ja 26 ovat omissa tiedostoissaan frost.js ja ridge.js */
+const frost = Frost({ T, G, P, world, rnd, clamp, burst, puff, canvasTex, orbs, cam, hero, Sound, SPARK, say: (...x) => say(...x), hud: () => hud(), die: w => die(w), win: () => win() }), ridge = Ridge({ T, G, P, world, rnd, clamp, burst, canvasTex, orbs, bolts, hero, Sound, SPARK, BOLT, cfg, balls, tall, say: (...x) => say(...x), hint: x => { hint = [x]; }, flash: () => { U.flash.value = calm ? .1 : .45; }, hud: () => hud(), die: w => die(w), win: () => win() });
 
 /* Taso 28: salama kiertää kuvun kerran vastapäivään. Joka kolmas väistetty muuttuu kierroksen lopussa kristallipalloksi. */
 function ringBolt(b, dt) {
@@ -232,7 +244,7 @@ function win() {
   later(END, () => { const m = missing(); if (m.length) { G.lvl = m.find(i => i > G.lvl) ?? m[0]; begin(); return; } hideGems(false); G.state = 'done'; hero.root.visible = false; card('To be continued', `You have ${G.score} points. More walking adventures are on their way.`, 'Walk again', true); });
 }
 function begin() {
-  Object.assign(G, { time: 0, got: 0, dodged: 0, fresh: true, nag: 0, evap: 0 }); boltN = 0; for (const o of orbs) { o.on = false; o.show = 0; } hideGems(false); tint(); resize(); spawn(); if (cfg().globe) globeStart(); if (scroll()) { frost.start(); spawn(); } Sound.music(cfg().music); Sound.rain(false); G.state = 'play'; hud();
+  Object.assign(G, { time: 0, got: 0, dodged: 0, fresh: true, nag: 0, evap: 0 }); boltN = 0; for (const o of orbs) { o.on = false; o.show = 0; } hideGems(false); tint(); resize(); spawn(); if (cfg().globe) globeStart(); if (scroll()) { area().start(); spawn(); } Sound.music(cfg().music); Sound.rain(false); G.state = 'play'; hud();
   hint = [...cfg().tips]; if (G.lvl) say(title()); else { hint.unshift(title()); say('<b>Chapter 2</b> Walking adventures', 2.2); } document.activeElement?.blur?.();
 }
 
@@ -304,8 +316,8 @@ function draw(dt) {
     else if (cfg().globe) { puffT = .34; const g = Globe.geo(G.W, G.H); puff(...g.smoke, '#dfeaff', .9, 2.6, .8); } else if (G.state === 'play' && G.got) { puffT = .15; puff(rnd(goalX(), G.W / 2), G.y0 + .1, Math.random() < .5 ? '#ffffff' : tone[1], rnd(.6, 1.1), rnd(1, 1.7), 1.3); } } // maali höyryää, kun tie on auki
   for (const p of steam) { p.m.visible = p.l > 0; if (p.l <= 0) continue; p.l -= live; p.y += p.up * live; p.x += (p.vx + Math.sin(p.ph + p.l * 3) * .5) * live; const k = clamp(p.l / p.max, 0, 1); p.m.position.set(p.x, p.y, 1.2); p.m.scale.setScalar(p.size * (1.9 - k)); p.m.material.opacity = p.a * Math.min(1, (1 - k) * 6) * k; }
   hero.root.scale.set(SIZE * (1 - q * .3), SIZE * (1 + q * .7), SIZE * (1 - q * .3)); { const r = ring(), [x, y, a] = r ? M(P.x, 0) : [0, 0, 0]; rig.position.set(x, y, 0); rig.rotation.z = a; hero.root.position.set((r ? 0 : P.x) + Math.sin(q * 7) * .12 * q, P.y + q * q * 1.9, .25); } if (G.state === 'play') hero.root.visible = P.safe <= 0 || G.time < 1.4 || Math.sin(P.safe * 30) > -.3;
-  const up = clamp((P.y - G.y0) / 4, 0, 1); shadow.visible = hero.root.visible && q < .05; shadow.position.set(ring() ? 0 : P.x, G.y0 + .02 + (scroll() ? frost.high(P.x) : 0), .1); shadow.scale.set(1.7 - up * .7, .42 - up * .2, 1); shadow.material.opacity = 1 - up * .7;
-  if (scroll()) { frost.draw(live); world.position.x = -G.cam; U.dx.value = (G.cam - G.W / 2) / (3200 * G.H / 941); }
+  const up = clamp((P.y - G.y0) / 4, 0, 1); shadow.visible = hero.root.visible && q < .05; shadow.position.set(ring() ? 0 : P.x, G.y0 + .02 + (scroll() ? area().high(P.x) : 0), .1); shadow.scale.set(1.7 - up * .7, .42 - up * .2, 1); shadow.material.opacity = 1 - up * .7;
+  if (scroll()) { area().draw(live); world.position.x = -G.cam; U.dx.value = (G.cam - G.W / 2) / (cfg().size[0] * G.H / cfg().size[1]); U.cx.value = G.cam * .012; }
   if (cfg().globe) globeDraw(live);
   renderer.render(scene, cam);
 }
@@ -319,8 +331,9 @@ function tick(dt) {
 }
 function loop(now) { requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; tick(dt); draw(dt); }
 Globe.load(() => { if (cfg().globe) globeScene(); }); for (const o of [...orbs, ...bolts]) { o.x = o.y = 0; } resize(); spawn(); tint();
+setTimeout(() => LEVELS.forEach((c, i) => { if (c.img) pic(i, c.img, !!c.scroll); if (c.sky) pic('m' + i, c.sky, true); }), 400); // taustat valmiiksi muistiin
 addEventListener('message', e => { const d = e.data; if (e.source !== parent || !d || d.wiz !== 'start' || G.state !== 'load') return; Object.assign(G, { lvl: LEVELS[(d.lvl | 0) - FIRST] ? (d.lvl | 0) - FIRST : 0, score: Math.max(0, d.score | 0), lives: clamp(d.lives | 0, 1, 3) }); shown = G.score; picker = !!d.picker; if (d.on === false) { Sound.toggle(); icon(); } press(); });
 if (inside) tell({ wiz: 'ready' }); else card('Walking adventures', 'Walk along the wall to the far right. Jump over the ball lightning and duck under the high ones, and every third one you dodge turns into a crystal ball.', 'Play', false);
-window.walkGame = { frost, cells, Globe, G, P, In, bolts, orbs, tick, draw, jump, M, off, lap, press, owned, U };
+window.walkGame = { frost, ridge, cells, Globe, G, P, In, bolts, orbs, tick, draw, jump, M, off, lap, press, owned, U };
 requestAnimationFrame(loop);
 }
