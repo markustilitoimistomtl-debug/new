@@ -7,11 +7,14 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, inside = pa
    bolts = pallosalamat: speed = nopeudet (yks/s), wait = väli (s), high = korkealla lentävien osuus, every = joka monesko väistetty muuttuu kristallipalloksi. */
 const FIRST = 24, LEVELS = [
   { name: 'The old wall', music: 'music-4.mp3', img: WALL, size: [1344, 756], ground: 429, glow: ['#ff4fb4', '#ff8f1a'], time: 90, bolts: { speed: [4.5, 12], wait: [.75, 1.7], high: .38, every: 3 },
-    tips: ['Jump over the lightning, duck under the high ones.', 'Every third dodged bolt becomes a crystal ball. Step back and grab it!'] }
+    tips: ['Jump over the lightning, duck under the high ones.', 'Every third dodged bolt becomes a crystal ball. Step back and grab it!'] },
+  null, // taso 26 on vielä tekemättä
+  { name: 'Snow globe', music: 'music-2.mp3', globe: true, zoom: 1.35, balls: 2, glow: ['#c8ff3d', '#2fd6ff'], time: 180, wet: ['#ffffff', '#e6f1ff', '#bcd6f7'],
+    tips: ['Walk through the snow twice to clear it.', 'A crystal ball turns up when all the snow is gone.'] }
 ];
 const NO = 6, END = 3, SIZE = .82, GRAV = 29, RUN = 4.8, JUMP = 14.6, LOW = .52, HIGH = 1.88, WET = ['#ffffff', '#e8dcc4', '#b9a58a'], BOLT = ['#ffffff', '#cfe4ff', '#8fb4ff', '#b48cff'];
-const G = { W: 30, H: 17, state: 'load', lvl: 0, lives: 3, score: 0, time: 0, t: 0, y0: 0, got: 0 }, P = { x: 0, y: 0, vx: 0, vy: 0, on: true, face: 1, air: 1, coy: 0, buf: 0, duck: false, safe: 0, z: .25 }, In = { l: 0, r: 0, j: 0, d: 0 };
-const cfg = () => LEVELS[G.lvl], glow = i => LEVELS[i].glow, owned = new Set(), missing = () => LEVELS.map((_, i) => i).filter(i => !owned.has(i)), limit = () => cfg().time;
+const G = { snow: 0, round: 0, W: 30, H: 17, state: 'load', lvl: 0, lives: 3, score: 0, time: 0, t: 0, y0: 0, got: 0 }, P = { x: 0, y: 0, vx: 0, vy: 0, on: true, face: 1, air: 1, coy: 0, buf: 0, duck: false, safe: 0, z: .25 }, In = { l: 0, r: 0, j: 0, d: 0 };
+const cfg = () => LEVELS[G.lvl], glow = i => LEVELS[i].glow, owned = new Set(), missing = () => LEVELS.map((_, i) => i).filter(i => LEVELS[i] && !owned.has(i)), balls = () => cfg().balls || NO, wet = () => cfg().wet || WET, limit = () => cfg().time;
 let best = 0; try { best = +localStorage.getItem('wizard-adventures.best') || 0; } catch (e) {}
 
 /* Näyttämö: valokuva peittää ruudun, sen päällä pilvet ja pilvien varjot liikkuvat hitaasti */
@@ -20,18 +23,18 @@ try { renderer = new T.WebGLRenderer({ canvas: $('c'), antialias: true, powerPre
 catch (e) { $('panel').hidden = false; $('txt').textContent = 'This game needs WebGL. Try another browser or turn on hardware acceleration.'; $('go').hidden = true; throw e; }
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 1, 200), world = new T.Group(); scene.add(world);
 const lamp = new T.PointLight('#9fc0ff', 0, 8, 1.6), sun = new T.DirectionalLight('#ffe9cf', .6); sun.position.set(6, 9, 9); scene.add(new T.HemisphereLight('#fff6e8', '#8a7560', .68), sun, lamp);
-const U = { img: { value: null }, fit: { value: new T.Vector2(1, 1) }, t: { value: 0 }, flash: { value: 0 } };
+const U = { img: { value: null }, fit: { value: new T.Vector2(1, 1) }, t: { value: 0 }, air: { value: 1 }, flash: { value: 0 } };
 const back = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}', fragmentShader: `
-  precision highp float;uniform sampler2D img;uniform vec2 fit;uniform float t,flash;varying vec2 v;
+  precision highp float;uniform sampler2D img;uniform vec2 fit;uniform float t,flash,air;varying vec2 v;
   float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
   float fb(vec2 p){return vn(p)*.55+vn(p*2.1+4.)*.3+vn(p*4.3+9.)*.15;}
   void main(){
     vec2 c=(v-.5)*fit+.5;vec3 g=texture2D(img,c).rgb;float y=1.-c.y;
     float cl=smoothstep(.42,.8,fb(vec2(c.x*3.2-t*.018,y*11.+t*.004)));
-    g=mix(g,vec3(.93,.90,.87),cl*.55*smoothstep(.17,.03,y)); // pilvet taivaalla
-    float fog=smoothstep(.48,.85,fb(vec2(c.x*4.-t*.026+3.,y*15.)));g=mix(g,vec3(.80,.79,.79),fog*.34*smoothstep(.08,.15,y)*smoothstep(.31,.2,y)); // usvaa vuorilla
-    float sh=smoothstep(.4,.75,fb(vec2(c.x*2.2-t*.03,y*2.6+8.)));g*=1.+(.07-.17*sh)*smoothstep(.2,.34,y); // pilvien varjot maassa
+    g=mix(g,vec3(.93,.90,.87),air*cl*.55*smoothstep(.17,.03,y)); // pilvet taivaalla
+    float fog=smoothstep(.48,.85,fb(vec2(c.x*4.-t*.026+3.,y*15.)));g=mix(g,vec3(.80,.79,.79),air*fog*.34*smoothstep(.08,.15,y)*smoothstep(.31,.2,y)); // usvaa vuorilla
+    float sh=smoothstep(.4,.75,fb(vec2(c.x*2.2-t*.03,y*2.6+8.)));g*=1.+air*(.07-.17*sh)*smoothstep(.2,.34,y); // pilvien varjot maassa
     gl_FragColor=vec4(g+flash*vec3(.5,.56,.7),1.);}` }));
 back.frustumCulled = false; back.renderOrder = -10; scene.add(back);
 const hero = Hero.create(); world.add(hero.root); hero.root.scale.setScalar(SIZE);
@@ -70,14 +73,15 @@ function puff(x, y, col, size, life, up) { const p = steam[si = (si + 1) % steam
 
 /* Koko: koko matka mahtuu ruudulle, kuva ei vieri */
 const texs = {}; function scene2() {
-  const c = cfg(), [iw, ih] = c.size, s = Math.max(G.W / iw, G.H / ih); U.fit.value.set(G.W / (iw * s), G.H / (ih * s)); G.y0 = (ih / 2 - c.ground) * s;
+  const c = cfg(); U.air.value = c.globe ? 0 : 1; glass.visible = snowF.visible = snowB.visible = flakes.visible = !!c.globe; if (c.globe) { globeScene(); return; }
+  const [iw, ih] = c.size, s = Math.max(G.W / iw, G.H / ih); U.fit.value.set(G.W / (iw * s), G.H / (ih * s)); G.y0 = (ih / 2 - c.ground) * s;
   if (!texs[G.lvl]) { const x = texs[G.lvl] = new T.Texture(), i = new Image(); x.minFilter = T.LinearFilter; x.generateMipmaps = false; i.onload = () => { x.image = i; x.needsUpdate = true; }; i.src = c.img; } U.img.value = texs[G.lvl];
 }
-const xL = () => -G.W / 2 + .6, xR = () => G.W / 2 - .6, goalX = () => G.W / 2 - 1.5, startX = () => -G.W / 2 + (G.W > 22 ? 2.4 : 1.7);
+const xR = () => cfg().globe ? Globe.geo(G.W, G.H).half - .45 : G.W / 2 - .6, xL = () => -xR(), goalX = () => cfg().globe ? 1e9 : G.W / 2 - 1.5, startX = () => cfg().globe ? xL() + .3 : -G.W / 2 + (G.W > 22 ? 2.4 : 1.7);
 function resize() {
-  const w = innerWidth, h = innerHeight; if (!w || !h) return; const a = w / h, was = G.W, y = G.y0, W = clamp(17 * a, 15, 36);
+  const w = innerWidth, h = innerHeight; if (!w || !h) return; const a = w / h, was = xR(), y = G.y0, W = clamp(17 * a, 15, 36) * (cfg().zoom || 1);
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, w > 1500 ? 1.5 : 2)); renderer.setSize(w, h, false); G.W = W; G.H = W / a; cam.aspect = a; cam.position.set(0, 0, G.H / 2 / Math.tan(15 * Math.PI / 180)); cam.updateProjectionMatrix(); scene2();
-  const k = W / was; P.x *= k; P.y += G.y0 - y; for (const o of [...orbs, ...bolts]) { o.x *= k; o.y += G.y0 - y; }
+  const k = xR() / was; P.x *= k; P.y += G.y0 - y; for (const o of [...orbs, ...bolts]) { o.x *= k; o.y += G.y0 - y; }
 }
 addEventListener('resize', resize);
 function spawn() { Object.assign(P, { x: startX(), y: G.y0, vx: 0, vy: 0, on: true, face: 1, air: 1, coy: 0, buf: 0, duck: false, safe: 1.4 }); hero.root.visible = true; for (const b of bolts) b.on = false; boltT = 1.1; }
@@ -103,29 +107,68 @@ function boltStep(b, dt) {
 }
 function turn(b) { // väistetty salama muuttuu kristallipalloksi; korkealta pudonnut lentää pari askelta velhon taakse
   b.on = false; G.score += 50; const gem = ++G.dodged % cfg().bolts.every === 0, o = gem && G.got + orbs.filter(o => o.on).length < NO && orbs.find(o => !o.on && o.show <= 0); burst(b.x, b.y, o ? 24 : 14, o ? [...BOLT, ...tone] : BOLT, o ? 4.5 : 3); hud(); if (!o) return;
-  Object.assign(o, { on: true, x: b.x, y: b.y, vx: b.hi ? -rnd(5.4, 6.8) : -rnd(2.6, 4), vy: b.hi ? 1.2 : 2.6, age: 0 }); Sound.charm();
+  Object.assign(o, { on: true, float: false, x: b.x, y: b.y, vx: b.hi ? -rnd(5.4, 6.8) : -rnd(2.6, 4), vy: b.hi ? 1.2 : 2.6, age: 0 }); Sound.charm();
 }
 function orbStep(o, dt) {
-  o.age += dt; o.vy -= 16 * dt; o.x += o.vx * dt; o.y += o.vy * dt; const f = G.y0 + .39; if (o.y <= f) { o.y = f; if (o.vy < -2.5) { o.vy *= -.32; Sound.rung(); } else o.vy = 0; o.vx *= Math.exp(-7 * dt); } if (o.x < xL() + .2) { o.x = xL() + .2; o.vx = Math.abs(o.vx) * .4; }
-  if (G.state === 'play' && o.age > .22 && Math.abs(P.x - o.x) < .78 && Math.abs(P.y + .7 - o.y) < 1.15) { o.on = false; o.show = 1.3; G.got++; G.score += 100; Sound.orb(G.got); burst(o.x, o.y, 26, SPARK(), 5); if (G.got === NO) { G.score += 300; say('All crystal balls! +300', 1.7); Sound.ready(); } else say('Crystal ball!', 1.2); hud(); }
+  o.age += dt; if (o.float) o.y = o.fy + Math.sin(o.age * 2.4) * .12; else { o.vy -= 16 * dt; o.x += o.vx * dt; o.y += o.vy * dt; const f = G.y0 + .39; if (o.y <= f) { o.y = f; if (o.vy < -2.5) { o.vy *= -.32; Sound.rung(); } else o.vy = 0; o.vx *= Math.exp(-7 * dt); } if (o.x < xL() + .2) { o.x = xL() + .2; o.vx = Math.abs(o.vx) * .4; } }
+  if (G.state === 'play' && o.age > .22 && Math.abs(P.x - o.x) < .78 && Math.abs(P.y + .7 - o.y) < 1.15) { o.on = false; o.show = 1.3; G.got++; G.score += 100; Sound.orb(G.got); burst(o.x, o.y, 26, SPARK(), 5); if (o.float) { hud(); globeGot(); return; } if (G.got === NO) { G.score += 300; say('All crystal balls! +300', 1.7); Sound.ready(); } else say('Crystal ball!', 1.2); hud(); }
 }
 
 function step(dt) {
   G.t += dt; for (const b of bolts) if (b.on) boltStep(b, dt); for (const o of orbs) if (o.on) orbStep(o, dt);
   if (G.state !== 'play') return;
   G.time += dt; P.safe -= dt; if (Math.ceil(limit() - G.time) !== secs) { zx(); if (secs <= 10 && secs > 0) Sound.tick(); } if (G.time >= limit()) { die('time'); return; }
-  shoot(dt);
-  P.duck = P.on && !!In.d; const ax = In.r - In.l; P.vx += (ax * RUN * (P.duck ? .3 : 1) - P.vx) * (1 - Math.exp(-(P.on ? 14 : 8) * dt)); if (ax) P.face = ax;
+  if (cfg().globe) globeStep(dt); else shoot(dt);
+  P.duck = P.on && !!In.d; const ax = In.r - In.l; P.vx += (ax * RUN * (P.duck ? .3 : 1) * (cfg().globe && P.on ? 1 - .5 * snowAt(P.x) : 1) - P.vx) * (1 - Math.exp(-(P.on ? 14 : 8) * dt)); if (ax) P.face = ax;
   P.buf -= dt; P.coy = P.on ? .11 : P.coy - dt;
   if (P.buf > 0) {
-    if (P.coy > 0) { P.vy = JUMP; P.on = P.duck = false; P.coy = P.buf = 0; Sound.jump(); burst(P.x, P.y, 6, WET, 2.5); }
+    if (P.coy > 0) { P.vy = JUMP; P.on = P.duck = false; P.coy = P.buf = 0; Sound.jump(); burst(P.x, P.y, 6, wet(), 2.5); }
     else if (P.air > 0) { P.vy = JUMP * .88; P.air = 0; P.buf = 0; hero.flap(); Sound.flap(); burst(P.x, P.y + .6, 10, ['#35c8ff', '#c04bff', '#ff4fae', '#4ff0b8', '#ffffff'], 3); }
   }
   if (!In.j && P.vy > 6) P.vy -= 40 * dt; P.x = clamp(P.x + P.vx * dt, xL(), xR());
-  if (!P.on) { P.vy = Math.max(-17, P.vy - GRAV * dt); P.y += P.vy * dt; if (P.y <= G.y0) { P.y = G.y0; P.vy = 0; P.on = true; P.air = 1; hero.landed(); Sound.land(); burst(P.x, P.y, 7, WET, 2.4); } }
+  if (!P.on) { P.vy = Math.max(-17, P.vy - GRAV * dt); P.y += P.vy * dt; if (P.y <= G.y0) { P.y = G.y0; P.vy = 0; P.on = true; P.air = 1; hero.landed(); Sound.land(); burst(P.x, P.y, 7, wet(), 2.4); } }
   if (P.on && P.x > goalX()) {
     if (G.got || owned.has(G.lvl)) win(); else if ((G.nag -= dt) <= 0) { G.nag = 4; say('Go back and dodge bolts for a crystal ball!', 2.2); Sound.tick(); }
   }
+}
+
+/* Lumisadepallo (taso 27): irtolumi on jaettu sarakkeisiin, ja jokainen sarake häviää kahdella ylityksellä. h = näkyvä korkeus 0–1 */
+const NC = 56, DEEP = .98, cells = Array.from({ length: NC }, () => ({ n: 2, h: 1, far: true })), NF = 230;
+const cellX = i => (i + .5) / NC * 2 * Globe.geo(G.W, G.H).half - Globe.geo(G.W, G.H).half, cellAt = x => clamp((x / Globe.geo(G.W, G.H).half + 1) / 2 * NC - .5, 0, NC - 1), snowAt = x => { const f = cellAt(x), i = f | 0, a = cells[i].h, b = cells[Math.min(NC - 1, i + 1)].h; return a + (b - a) * (f - i); };
+const SN = NC * 3, strip = (top, mid, low) => { const g = new T.BufferGeometry(), c = [], ix = []; for (let i = 0; i <= SN; i++) { for (const k of [top, mid, low]) { ink.set(k); c.push(ink.r, ink.g, ink.b); } if (i < SN) for (const r of [0, 1]) { const a = i * 3 + r; ix.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); } } g.setAttribute('position', new T.BufferAttribute(new Float32Array((SN + 1) * 9), 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); g.setIndex(ix); const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })); m.frustumCulled = false; m.visible = false; world.add(m); return m; };
+const snowF = strip('#ffffff', '#eaf2ff', '#a9c3ea'), snowB = strip('#dce8fb', '#bdd0ee', '#8fabd8');
+const glass = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false })); glass.renderOrder = 20; glass.visible = false; world.add(glass);
+const flakes = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: '#ffffff' }), NF), flk = Array.from({ length: NF }, () => ({ u: rnd(-1, 1), v: Math.random(), s: rnd(.05, .14), f: rnd(.6, 1.4), p: rnd(0, 6.28) })); flakes.frustumCulled = false; flakes.visible = false; world.add(flakes);
+let artKey = '', fall = 0, hopT = 0;
+function globeScene() {
+  const g = Globe.geo(G.W, G.H), key = innerWidth + 'x' + innerHeight, px = Math.min(2200, Math.max(innerWidth, innerHeight) * renderer.getPixelRatio()); G.y0 = g.y0; U.fit.value.set(1, 1);
+  if (artKey !== key) { artKey = key; globeScene.tex?.dispose(); glass.material.map?.dispose(); const a = globeScene.tex = new T.CanvasTexture(Globe.back(G.W, G.H, px)), b = new T.CanvasTexture(Globe.front(G.W, G.H, px)); for (const x of [a, b]) { x.minFilter = T.LinearFilter; x.generateMipmaps = false; } glass.material.map = b; glass.material.needsUpdate = true; glass.scale.set(G.W, G.H, 1); }
+  U.img.value = globeScene.tex;
+}
+function globeStart() { Object.assign(G, { round: 0, find: false, face: 1 }); fall = 0; for (const c of cells) Object.assign(c, { n: 2, h: 1, far: true }); }
+function place(o) { // uusi paikka pallon sisällä, riittävän kaukana velhosta mutta hypyn ulottuvilla
+  let x, n = 0; do x = rnd(xL() + .6, xR() - .6); while (Math.abs(x - P.x) < 4 && n++ < 30); const y = G.y0 + rnd(.6, 4.6);
+  Object.assign(o, { on: true, float: true, show: 0, x, y, fy: y, vx: 0, vy: 0, age: 0 }); burst(x, y, 20, SPARK(), 4); Sound.charm();
+}
+function globeStep(dt) {
+  if (fall > 0) { fall -= dt; for (const c of cells) c.h = Math.max(c.h, clamp(1.05 - fall / 3.4, 0, 1)); if (fall <= 0) for (const c of cells) Object.assign(c, { n: 2, far: Math.abs(cellX(cells.indexOf(c)) - P.x) > .5 }); return; }
+  const o = orbs[0];
+  if (!G.find) {
+    const turned = P.face !== G.face && Math.abs(P.x) > xR() - .7; G.face = P.face; // reunalla kääntyminen aloittaa paluumatkan
+    let left = 0; cells.forEach((c, i) => { const d = Math.abs(cellX(i) - P.x); if (d > .6 || turned && d < 1.2) c.far = true; if (P.on && d < .5 && c.far && c.n > 0) { c.far = false; c.n--; G.score += 2; burst(cellX(i), G.y0 + c.h * DEEP * .8, 3, wet(), 3.4); if (i % 3 === 0) Sound.land(); } c.h += (c.n / 2 - c.h) * (1 - Math.exp(-16 * dt)); left += c.n; });
+    if (!left) { G.find = true; for (const c of cells) c.h = 0; place(o); hopT = rnd(1.6, 2.6); hint = []; say(G.round ? 'Catch it, it keeps moving!' : 'All clear! Get the crystal ball!', 2.2); }
+  } else if (G.round && (hopT -= dt) <= 0) { // toisella kierroksella pallo vaihtaa paikkaa ja katoaa välillä
+    if (o.on) { o.on = false; burst(o.x, o.y, 14, SPARK(), 3); if (Math.random() < .5) { hopT = rnd(.7, 1.7); return; } } place(o); hopT = rnd(1.4, 2.5);
+  }
+}
+function globeGot() {
+  if (G.got >= balls()) { G.score += 300; win(); return; }
+  G.round++; G.find = false; fall = 3.4; for (const c of cells) c.n = 2; say('It is snowing again!', 2); Sound.steam();
+}
+function globeDraw(dt) {
+  const { R, cy, half } = Globe.geo(G.W, G.H); let k = 0;
+  for (const m of [snowF, snowB]) { const a = m.geometry.attributes.position, z = k ? -.5 : .95; for (let i = 0; i <= SN; i++) { const x = (i / SN * 2 - 1) * half, h = snowAt(x), y = h * (DEEP + .07 * Math.sin(x * 2.3 + k * 2) + .05 * Math.sin(x * 5.1 + k) + k * .14), b = G.y0 - (k ? 0 : .1); [1, .72, 0].forEach((q, j) => { const Y = b + y * q, e = i % SN ? x : Math.sign(x) * Math.sqrt(Math.max(0, R * R - (Y - cy) ** 2)) * .985; a.setXYZ(i * 3 + j, e, Y, z); }); } a.needsUpdate = true; k++; }
+  const heavy = fall > 0 ? 1 : 0; flk.forEach((f, i) => { f.v -= dt * f.f * (heavy ? .42 : .07); if (f.v < 0) { f.v += 1; f.u = rnd(-1, 1); } const x = f.u * R * .93 + Math.sin(G.t * .8 + f.p) * .3, top = cy + Math.sqrt(Math.max(0, R * R * .9 - x * x)), y = G.y0 + f.v * (top - G.y0), on = (heavy || i < 80) && Math.abs(x) < R * .93; dummy.position.set(x, y, i % 3 ? -.6 : 1.1); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(on ? f.s : 1e-5); dummy.updateMatrix(); flakes.setMatrixAt(i, dummy.matrix); }); flakes.instanceMatrix.needsUpdate = true;
 }
 
 /* Pelin kulku */
@@ -134,7 +177,7 @@ const later = (s, f) => { wait = s; next = f; }, title = () => `<b>${FIRST + G.l
 function say(s, d = 1.7) { $('say').firstElementChild.innerHTML = s; $('say').classList.add('on'); $('say').classList.toggle('hint', s.length > 30); sayT = d; }
 function save() { if (G.score > best) { best = G.score; try { localStorage.setItem('wizard-adventures.best', best); } catch (e) {} } }
 function die(why) {
-  G.lives--; hud(); if (why === 'zap') { Sound.zap(); say('Ouch!', 1); } else { Sound.fall(); say("Time's up!", 1.6); } burst(P.x, P.y + .8, 36, WET.concat('#ffc21f', BOLT), 8); hero.root.visible = false; G.state = 'dead';
+  G.lives--; hud(); if (why === 'zap') { Sound.zap(); say('Ouch!', 1); } else { Sound.fall(); say("Time's up!", 1.6); } burst(P.x, P.y + .8, 36, wet().concat('#ffc21f', BOLT), 8); hero.root.visible = false; G.state = 'dead';
   later(1, () => { if (G.lives > 0) { if (why === 'time') begin(); else { spawn(); G.state = 'play'; hud(); } } else { G.state = 'over'; Sound.over(); save(); card(why === 'time' ? "Time's up" : 'Struck by lightning', `You reached level ${FIRST + G.lvl + 1} with ${G.score} points. Your best is ${best}.`, 'Retry level', true); } });
 }
 let gemsOn = false; function hideGems(on) { gemsOn = on; $('gems').classList.toggle('on', on); if (!on) document.documentElement.style.setProperty('--say', '0px'); }
@@ -154,10 +197,10 @@ function evaporate() { // pallo paisuu, hajoaa pikseleiksi ja nousee höyrynä; 
 function win() {
   if (missing().length) { gemRow(missing()); hideGems(true); if (!owned.has(G.lvl)) { owned.add(G.lvl); G.evap = .7; } }
   G.score += 200 + 2 * Math.floor(Math.max(0, limit() - G.time)); G.state = 'win'; P.vx = 0; P.duck = false; for (const b of bolts) if (b.on) { b.on = false; burst(b.x, b.y, 14, BOLT, 4); } hud(); save(); Sound.win(); Sound.steam(); say('Made it!', 1.9); hint = [];
-  later(END, () => { const m = missing(); if (m.length) { G.lvl = m.find(i => i > G.lvl) ?? m[0]; begin(); return; } hideGems(false); G.state = 'done'; hero.root.visible = false; card('To be continued', `You crossed the old wall with ${G.score} points. More walking adventures are on their way.`, 'Walk again', true); });
+  later(END, () => { const m = missing(); if (m.length) { G.lvl = m.find(i => i > G.lvl) ?? m[0]; begin(); return; } hideGems(false); G.state = 'done'; hero.root.visible = false; card('To be continued', `You have ${G.score} points. More walking adventures are on their way.`, 'Walk again', true); });
 }
 function begin() {
-  Object.assign(G, { time: 0, got: 0, dodged: 0, fresh: true, nag: 0, evap: 0 }); boltN = 0; for (const o of orbs) { o.on = false; o.show = 0; } hideGems(false); tint(); scene2(); spawn(); Sound.music(cfg().music); Sound.rain(false); G.state = 'play'; hud();
+  Object.assign(G, { time: 0, got: 0, dodged: 0, fresh: true, nag: 0, evap: 0 }); boltN = 0; for (const o of orbs) { o.on = false; o.show = 0; } hideGems(false); tint(); resize(); spawn(); if (cfg().globe) globeStart(); Sound.music(cfg().music); Sound.rain(false); G.state = 'play'; hud();
   hint = [...cfg().tips]; if (G.lvl) say(title()); else { hint.unshift(title()); say('<b>Chapter 2</b> Walking adventures', 2.2); } document.activeElement?.blur?.();
 }
 
@@ -171,7 +214,7 @@ function zx() {
 }
 function hud() {
   zx(); $('lives').innerHTML = [0, 1, 2].map(i => `<i class="${i < G.lives ? '' : 'off'}"></i>`).join(''); $('lives').setAttribute('aria-label', `${G.lives} lives`);
-  $('orbs').innerHTML = orbs.map((_, i) => `<i class="${i < G.got ? 'got' : ''}"></i>`).join(''); $('orbs').setAttribute('aria-label', `${G.got} of ${NO} crystal balls`);
+  $('orbs').innerHTML = orbs.slice(0, balls()).map((_, i) => `<i class="${i < G.got ? 'got' : ''}"></i>`).join(''); $('orbs').setAttribute('aria-label', `${G.got} of ${balls()} crystal balls`);
   $('touch').classList.toggle('on', G.state === 'play' || G.state === 'dead' || G.state === 'win'); tell({ wiz: 'state', lvl: FIRST + G.lvl, score: G.score, lives: Math.max(1, G.lives) });
 }
 const KEYS = () => document.body.classList.contains('touch') ? 'Walk with the arrows on the left. On the right are duck and jump.' : 'Walk with the arrow keys or A and D. Jump with space, duck with the down arrow or S. P pauses.';
@@ -221,15 +264,16 @@ function draw(dt) {
     b.arc.position.set(b.x, b.y, .5); b.arc.scale.setScalar(1.95 * b.k); b.halo.position.set(b.x, b.y, .3); b.halo.scale.setScalar(2.5 * b.k); b.halo.material.opacity = .62; b.lit.position.set(b.x, G.y0 + .02, .35); b.lit.scale.set(3.2, .7, 1); b.lit.material.opacity = b.hi ? .22 : .5; if (!near || Math.abs(b.x - P.x) < Math.abs(near.x - P.x)) near = b; }
   if (near) { lamp.position.set(near.x, near.y, 1.6); lamp.intensity = 2.2 * near.k; } else lamp.intensity = 0; // salama valaisee velhoa
   for (const o of orbs) { if (o.show > 0) { o.show -= live; o.y += live * 1.1; } o.m.visible = o.on || o.show > 0; if (!o.m.visible) continue; o.m.scale.setScalar(o.on ? Math.min(1, .3 + o.age * 5) : .9 * Math.min(1, o.show * 3)); o.m.position.set(o.x, o.y, o.on ? .15 : .9); o.ball.rotation.y = G.t * .7; }
-  puffs.forEach((p, i) => { if (p.l > 0) { p.l -= live; p.vy -= 13 * live; p.x += p.vx * live; p.y += p.vy * live; } const s = p.l > 0 ? p.s * Math.min(1, p.l * 3) : 0; dummy.position.set(p.x || 0, p.y || 0, p.z || 0); dummy.scale.setScalar(s || 1e-5); dummy.updateMatrix(); puffM.setMatrixAt(i, dummy.matrix); }); puffM.instanceMatrix.needsUpdate = true;
+  puffs.forEach((p, i) => { if (p.l > 0) { p.l -= live; p.vy -= 13 * live; p.x += p.vx * live; p.y += p.vy * live; if (cfg().globe) { const g = Globe.geo(G.W, G.H); if (p.y < G.y0 || Math.hypot(p.x, p.y - g.cy) > g.R * .97) p.l = 0; } } const s = p.l > 0 ? p.s * Math.min(1, p.l * 3) : 0; dummy.position.set(p.x || 0, p.y || 0, p.z || 0); dummy.scale.setScalar(s || 1e-5); dummy.updateMatrix(); puffM.setMatrixAt(i, dummy.matrix); }); puffM.instanceMatrix.needsUpdate = true;
   if (moving) hero.update(dt, { vx: P.vx * 7.2 / RUN, vy: P.on ? 0 : P.vy, ground: P.on, face: P.face, cheer: G.state === 'win' || G.state === 'done', menu: G.state === 'load', duck: P.duck });
   const q = G.state === 'win' ? clamp((END - wait - .55) / 1.35, 0, 1) : 0; hero.fade(q); // lopussa velho hajoaa pikseleiksi ja kohoaa höyrynä
   if (moving && (puffT -= dt) < 0) { puffT = .05;
     if (G.state === 'win' && wait > .9 && wait < END - .3) { puffT = .03; puff(P.x + rnd(-.45, .45), P.y + rnd(.1, 1.2) + q * 1.4, ['#ffffff', '#fff0e6', '#ffd0ae'][Math.random() * 3 | 0], rnd(.8, 1.7), rnd(1, 1.8), 2.6); }
-    else if (G.state === 'play' && G.got) { puffT = .15; puff(rnd(goalX(), G.W / 2), G.y0 + .1, Math.random() < .5 ? '#ffffff' : tone[1], rnd(.6, 1.1), rnd(1, 1.7), 1.3); } } // maali höyryää, kun tie on auki
+    else if (cfg().globe) { puffT = .34; const g = Globe.geo(G.W, G.H); puff(-g.R * .27, G.y0 + g.R * .4, '#dfe8f8', .7, 2.4, .7); } else if (G.state === 'play' && G.got) { puffT = .15; puff(rnd(goalX(), G.W / 2), G.y0 + .1, Math.random() < .5 ? '#ffffff' : tone[1], rnd(.6, 1.1), rnd(1, 1.7), 1.3); } } // maali höyryää, kun tie on auki
   for (const p of steam) { p.m.visible = p.l > 0; if (p.l <= 0) continue; p.l -= live; p.y += p.up * live; p.x += (p.vx + Math.sin(p.ph + p.l * 3) * .5) * live; const k = clamp(p.l / p.max, 0, 1); p.m.position.set(p.x, p.y, 1.2); p.m.scale.setScalar(p.size * (1.9 - k)); p.m.material.opacity = p.a * Math.min(1, (1 - k) * 6) * k; }
   hero.root.scale.set(SIZE * (1 - q * .3), SIZE * (1 + q * .7), SIZE * (1 - q * .3)); hero.root.position.set(P.x + Math.sin(q * 7) * .12 * q, P.y + q * q * 1.9, .25); if (G.state === 'play') hero.root.visible = P.safe <= 0 || G.time < 1.4 || Math.sin(P.safe * 30) > -.3;
   const up = clamp((P.y - G.y0) / 4, 0, 1); shadow.visible = hero.root.visible && q < .05; shadow.position.set(P.x, G.y0 + .02, .1); shadow.scale.set(1.7 - up * .7, .42 - up * .2, 1); shadow.material.opacity = 1 - up * .7;
+  if (cfg().globe) globeDraw(live);
   renderer.render(scene, cam);
 }
 let last = 0, acc = 0;
@@ -242,8 +286,8 @@ function tick(dt) {
 }
 function loop(now) { requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; tick(dt); draw(dt); }
 for (const o of [...orbs, ...bolts]) { o.x = o.y = 0; } resize(); spawn(); tint();
-addEventListener('message', e => { const d = e.data; if (e.source !== parent || !d || d.wiz !== 'start' || G.state !== 'load') return; Object.assign(G, { lvl: clamp((d.lvl | 0) - FIRST, 0, LEVELS.length - 1), score: Math.max(0, d.score | 0), lives: clamp(d.lives | 0, 1, 3) }); shown = G.score; picker = !!d.picker; if (d.on === false) { Sound.toggle(); icon(); } press(); });
+addEventListener('message', e => { const d = e.data; if (e.source !== parent || !d || d.wiz !== 'start' || G.state !== 'load') return; Object.assign(G, { lvl: LEVELS[(d.lvl | 0) - FIRST] ? (d.lvl | 0) - FIRST : 0, score: Math.max(0, d.score | 0), lives: clamp(d.lives | 0, 1, 3) }); shown = G.score; picker = !!d.picker; if (d.on === false) { Sound.toggle(); icon(); } press(); });
 if (inside) tell({ wiz: 'ready' }); else card('Walking adventures', 'Walk along the wall to the far right. Jump over the ball lightning and duck under the high ones, and every third one you dodge turns into a crystal ball.', 'Play', false);
-window.walkGame = { G, P, In, bolts, orbs, tick, draw, jump, press, owned, U };
+window.walkGame = { cells, Globe, G, P, In, bolts, orbs, tick, draw, jump, press, owned, U };
 requestAnimationFrame(loop);
 }
