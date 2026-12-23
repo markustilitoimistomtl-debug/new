@@ -1,6 +1,6 @@
 // Luvun 2 taso 29, Jack Frost: vieritettävä lumimaisema. Velho etsii lumesta jääpaloja ja kristallipalloja, rakentaa portaat lopputasanteelle ja varoo pakkasukkoa.
 const Frost = a => {
-  const { T, G, P, world, rnd, clamp, burst, puff, say, canvasTex, orbs, cam } = a, DEEP = .98, CELL = .4, STEP = 1.45, COL = 1.75, NEED = 6, CLIFF = 10.4, HOLD = 2;
+  const { T, G, P, world, rnd, clamp, burst, puff, say, canvasTex, orbs, cam } = a, DEEP = .98, CELL = .4, STEP = 1.45, COL = 1.75, NEED = 6, CLIFF = 8.6, HOLD = 2;
   const F = { len: 60, site: 40, h: null, far: null, n: 0, items: [], built: 0, load: 0, jack: null, visits: [], ice: 0, warned: false, putT: 0 }, SLOTS = [[0, 0], [1, 0], [2, 0], [1, 1], [2, 1], [2, 2]];
   const group = new T.Group(); group.visible = false; world.add(group); const add = (g, m, r = 0) => { const x = new T.Mesh(g, m); x.renderOrder = r; group.add(x); return x; }, dummy = new T.Object3D(), ink = new T.Color();
 
