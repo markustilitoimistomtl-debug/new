@@ -143,7 +143,7 @@ function step(dt) {
   if (cfg().bolts) storm(); G.time += dt; P.safe -= dt; if (Math.ceil(limit() - G.time) !== secs) { zx(); if (secs <= 10 && secs > 0) Sound.tick(); } if (G.time >= limit()) { die('time'); return; }
   if (scroll()) area().step(dt); else if (ring()) ringStep(dt); else if (cfg().globe) globeStep(dt); else shoot(dt);
   if (G.state !== 'play') return;
-  P.duck = P.on && !!In.d; const ax = In.r - In.l; P.vx += (ax * RUN * (P.duck ? .3 : 1) * (scroll() ? P.on ? area().slow() : 1 : cfg().globe && P.on ? 1 - .5 * snowHere() : 1) - P.vx) * (1 - Math.exp(-(P.on ? 14 : 8) * dt)); if (ax) P.face = ax;
+  P.duck = P.on && !!In.d; const ax = In.r - In.l; P.vx += (ax * RUN * (P.duck ? .3 : 1) * (scroll() ? P.on ? area().slow() : 1 : cfg().globe && P.on ? 1 - .5 * snowHere() : 1) - P.vx) * (1 - Math.exp(-(P.on ? cfg().scroll === 'frost' ? frost.grip() : 14 : 8) * dt)); if (ax) P.face = ax;
   P.buf -= dt; P.coy = P.on ? .11 : P.coy - dt;
   if (P.buf > 0) {
     if (P.coy > 0) { P.vy = JUMP; P.on = P.duck = false; P.coy = P.buf = 0; Sound.jump(); burst(P.x, P.y, 6, wet(), 2.5); }
