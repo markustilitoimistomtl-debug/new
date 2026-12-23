@@ -9,7 +9,7 @@ const FIRST = 24, LEVELS = [
   { name: 'The old wall', music: 'music-4.mp3', img: WALL, size: [1344, 756], ground: 429, glow: ['#ff4fb4', '#ff8f1a'], time: 90, bolts: { speed: [4.5, 12], wait: [.75, 1.7], high: .38, every: 3 },
     tips: ['Jump over the lightning, duck under the high ones.', 'Every third dodged bolt becomes a crystal ball. Step back and grab it!'] },
   null, // taso 26 on vielä tekemättä
-  { name: 'Snow globe', music: 'music-2.mp3', globe: true, zoom: 1.35, balls: 2, glow: ['#c8ff3d', '#2fd6ff'], time: 180, wet: ['#ffffff', '#e6f1ff', '#bcd6f7'],
+  { name: 'Snow globe', music: 'music-2.mp3', globe: true, zoom: 1.2, balls: 2, glow: ['#c8ff3d', '#2fd6ff'], time: 180, wet: ['#ffffff', '#e6f1ff', '#bcd6f7'],
     tips: ['Walk through the snow twice to clear it.', 'A crystal ball turns up when all the snow is gone.'] }
 ];
 const NO = 6, END = 3, SIZE = .82, GRAV = 29, RUN = 4.8, JUMP = 14.6, LOW = .52, HIGH = 1.88, WET = ['#ffffff', '#e8dcc4', '#b9a58a'], BOLT = ['#ffffff', '#cfe4ff', '#8fb4ff', '#b48cff'];
@@ -73,7 +73,7 @@ function puff(x, y, col, size, life, up) { const p = steam[si = (si + 1) % steam
 
 /* Koko: koko matka mahtuu ruudulle, kuva ei vieri */
 const texs = {}; function scene2() {
-  const c = cfg(); U.air.value = c.globe ? 0 : 1; glass.visible = snowF.visible = snowB.visible = flakes.visible = !!c.globe; if (c.globe) { globeScene(); return; }
+  const c = cfg(); U.air.value = c.globe ? 0 : 1; snowF.visible = snowB.visible = flakes.visible = !!c.globe; if (c.globe) { globeScene(); return; }
   const [iw, ih] = c.size, s = Math.max(G.W / iw, G.H / ih); U.fit.value.set(G.W / (iw * s), G.H / (ih * s)); G.y0 = (ih / 2 - c.ground) * s;
   if (!texs[G.lvl]) { const x = texs[G.lvl] = new T.Texture(), i = new Image(); x.minFilter = T.LinearFilter; x.generateMipmaps = false; i.onload = () => { x.image = i; x.needsUpdate = true; }; i.src = c.img; } U.img.value = texs[G.lvl];
 }
@@ -136,13 +136,13 @@ function step(dt) {
 const NC = 56, DEEP = .98, cells = Array.from({ length: NC }, () => ({ n: 2, h: 1, far: true })), NF = 230;
 const cellX = i => (i + .5) / NC * 2 * Globe.geo(G.W, G.H).half - Globe.geo(G.W, G.H).half, cellAt = x => clamp((x / Globe.geo(G.W, G.H).half + 1) / 2 * NC - .5, 0, NC - 1), snowAt = x => { const f = cellAt(x), i = f | 0, a = cells[i].h, b = cells[Math.min(NC - 1, i + 1)].h; return a + (b - a) * (f - i); };
 const SN = NC * 3, strip = (top, mid, low) => { const g = new T.BufferGeometry(), c = [], ix = []; for (let i = 0; i <= SN; i++) { for (const k of [top, mid, low]) { ink.set(k); c.push(ink.r, ink.g, ink.b); } if (i < SN) for (const r of [0, 1]) { const a = i * 3 + r; ix.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); } } g.setAttribute('position', new T.BufferAttribute(new Float32Array((SN + 1) * 9), 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); g.setIndex(ix); const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })); m.frustumCulled = false; m.visible = false; world.add(m); return m; };
-const snowF = strip('#ffffff', '#eaf2ff', '#a9c3ea'), snowB = strip('#dce8fb', '#bdd0ee', '#8fabd8');
-const glass = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false })); glass.renderOrder = 20; glass.visible = false; world.add(glass);
+const snowF = strip('#ffffff', '#e3eeff', '#8db6f5'), snowB = strip('#c9defc', '#9cc0f4', '#5f93e6');
 const flakes = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: '#ffffff' }), NF), flk = Array.from({ length: NF }, () => ({ u: rnd(-1, 1), v: Math.random(), s: rnd(.05, .14), f: rnd(.6, 1.4), p: rnd(0, 6.28) })); flakes.frustumCulled = false; flakes.visible = false; world.add(flakes);
 let artKey = '', fall = 0, hopT = 0;
 function globeScene() {
   const g = Globe.geo(G.W, G.H), key = innerWidth + 'x' + innerHeight, px = Math.min(2200, Math.max(innerWidth, innerHeight) * renderer.getPixelRatio()); G.y0 = g.y0; U.fit.value.set(1, 1);
-  if (artKey !== key) { artKey = key; globeScene.tex?.dispose(); glass.material.map?.dispose(); const a = globeScene.tex = new T.CanvasTexture(Globe.back(G.W, G.H, px)), b = new T.CanvasTexture(Globe.front(G.W, G.H, px)); for (const x of [a, b]) { x.minFilter = T.LinearFilter; x.generateMipmaps = false; } glass.material.map = b; glass.material.needsUpdate = true; glass.scale.set(G.W, G.H, 1); }
+  if (!Globe.ready()) { Globe.load(() => { if (cfg().globe) globeScene(); }); return; }
+  if (artKey !== key) { artKey = key; globeScene.tex?.dispose(); const a = globeScene.tex = new T.CanvasTexture(Globe.back(G.W, G.H, px)); a.minFilter = T.LinearFilter; a.generateMipmaps = false; }
   U.img.value = globeScene.tex;
 }
 function globeStart() { Object.assign(G, { round: 0, find: false, face: 1 }); fall = 0; for (const c of cells) Object.assign(c, { n: 2, h: 1, far: true }); }
@@ -269,7 +269,7 @@ function draw(dt) {
   const q = G.state === 'win' ? clamp((END - wait - .55) / 1.35, 0, 1) : 0; hero.fade(q); // lopussa velho hajoaa pikseleiksi ja kohoaa höyrynä
   if (moving && (puffT -= dt) < 0) { puffT = .05;
     if (G.state === 'win' && wait > .9 && wait < END - .3) { puffT = .03; puff(P.x + rnd(-.45, .45), P.y + rnd(.1, 1.2) + q * 1.4, ['#ffffff', '#fff0e6', '#ffd0ae'][Math.random() * 3 | 0], rnd(.8, 1.7), rnd(1, 1.8), 2.6); }
-    else if (cfg().globe) { puffT = .34; const g = Globe.geo(G.W, G.H); puff(-g.R * .27, G.y0 + g.R * .4, '#dfe8f8', .7, 2.4, .7); } else if (G.state === 'play' && G.got) { puffT = .15; puff(rnd(goalX(), G.W / 2), G.y0 + .1, Math.random() < .5 ? '#ffffff' : tone[1], rnd(.6, 1.1), rnd(1, 1.7), 1.3); } } // maali höyryää, kun tie on auki
+    else if (cfg().globe) { puffT = .34; const g = Globe.geo(G.W, G.H); puff(...g.smoke, '#dfeaff', .9, 2.6, .8); } else if (G.state === 'play' && G.got) { puffT = .15; puff(rnd(goalX(), G.W / 2), G.y0 + .1, Math.random() < .5 ? '#ffffff' : tone[1], rnd(.6, 1.1), rnd(1, 1.7), 1.3); } } // maali höyryää, kun tie on auki
   for (const p of steam) { p.m.visible = p.l > 0; if (p.l <= 0) continue; p.l -= live; p.y += p.up * live; p.x += (p.vx + Math.sin(p.ph + p.l * 3) * .5) * live; const k = clamp(p.l / p.max, 0, 1); p.m.position.set(p.x, p.y, 1.2); p.m.scale.setScalar(p.size * (1.9 - k)); p.m.material.opacity = p.a * Math.min(1, (1 - k) * 6) * k; }
   hero.root.scale.set(SIZE * (1 - q * .3), SIZE * (1 + q * .7), SIZE * (1 - q * .3)); hero.root.position.set(P.x + Math.sin(q * 7) * .12 * q, P.y + q * q * 1.9, .25); if (G.state === 'play') hero.root.visible = P.safe <= 0 || G.time < 1.4 || Math.sin(P.safe * 30) > -.3;
   const up = clamp((P.y - G.y0) / 4, 0, 1); shadow.visible = hero.root.visible && q < .05; shadow.position.set(P.x, G.y0 + .02, .1); shadow.scale.set(1.7 - up * .7, .42 - up * .2, 1); shadow.material.opacity = 1 - up * .7;
@@ -285,7 +285,7 @@ function tick(dt) {
   if (G.state !== 'load') showGems(); if (G.evap > 0 && G.state === 'win' && (G.evap -= dt) <= 0) evaporate();
 }
 function loop(now) { requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; tick(dt); draw(dt); }
-for (const o of [...orbs, ...bolts]) { o.x = o.y = 0; } resize(); spawn(); tint();
+Globe.load(() => { if (cfg().globe) globeScene(); }); for (const o of [...orbs, ...bolts]) { o.x = o.y = 0; } resize(); spawn(); tint();
 addEventListener('message', e => { const d = e.data; if (e.source !== parent || !d || d.wiz !== 'start' || G.state !== 'load') return; Object.assign(G, { lvl: LEVELS[(d.lvl | 0) - FIRST] ? (d.lvl | 0) - FIRST : 0, score: Math.max(0, d.score | 0), lives: clamp(d.lives | 0, 1, 3) }); shown = G.score; picker = !!d.picker; if (d.on === false) { Sound.toggle(); icon(); } press(); });
 if (inside) tell({ wiz: 'ready' }); else card('Walking adventures', 'Walk along the wall to the far right. Jump over the ball lightning and duck under the high ones, and every third one you dodge turns into a crystal ball.', 'Play', false);
 window.walkGame = { cells, Globe, G, P, In, bolts, orbs, tick, draw, jump, press, owned, U };
