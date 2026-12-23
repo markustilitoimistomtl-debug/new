@@ -187,10 +187,10 @@ const icon = () => $('mute').innerHTML = `<svg viewBox="0 0 20 20"><path d="M2 7
 $('mute').onclick = e => { Sound.toggle(); icon(); e.currentTarget.blur(); }; icon();
 
 /* Salainen koodi "pick": F1– vie tämän luvun tasoille, vaihto + F1–F12 takaisin lukuun 1 */
-let typed = '', picker = false;
+let typed = '', picker = false, f12 = -1e4;
 addEventListener('keydown', e => {
   if (G.state === 'load' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; const f = /^F(\d+)$/.exec(e.key), n = f && +f[1] - 1;
-  if (picker && f && n < 12) { e.preventDefault(); if (e.shiftKey) { if (inside) leave({ lvl: n, score: G.score, lives: Math.max(1, G.lives) }); } else if (LEVELS[n]) { G.lvl = n; if (G.lives < 1) Object.assign(G, { lives: 3, score: 0 }); G.state = 'new'; press(); } return; }
+  if (picker && f && n < 12) { e.preventDefault(); const twice = n === 11 && !e.shiftKey && e.timeStamp - f12 < 700; f12 = n === 11 && !e.shiftKey ? e.timeStamp : -1e4; if (twice) { say('Chapter 3 is still to come', 2); return; } if (e.shiftKey) { if (inside) leave({ lvl: n, score: G.score, lives: Math.max(1, G.lives) }); } else if (LEVELS[n]) { G.lvl = n; if (G.lives < 1) Object.assign(G, { lives: 3, score: 0 }); G.state = 'new'; press(); } return; }
   if (e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-4); if (typed === 'pick') { picker = true; typed = ''; if (G.state === 'pause') press(); hint = []; say(`F1: level ${FIRST + 1}, Shift+F1–F12: levels 1–12`, 3); }
 });
 

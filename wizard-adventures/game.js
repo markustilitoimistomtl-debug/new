@@ -769,17 +769,18 @@ const icon = () => $('mute').innerHTML = `<svg viewBox="0 0 20 20"><path d="M2 7
 $('mute').onclick = e => { Sound.toggle(); icon(); e.currentTarget.blur(); }; icon();
 
 /* Salainen koodi: kun pelin aikana kirjoittaa "pick", F1–F12 vievät suoraan tasoille 1–12, ja tason 13 saavuttamisen jälkeen tasoille 13–24. */
-let typed = '', picker = false, upper = false;
+let typed = '', picker = false, upper = false, f12 = -1e4;
 addEventListener('keydown', e => {
   if (G.state === 'menu' || G.state === 'away' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   const f = /^F(\d+)$/.exec(e.key);
-  if (picker && f && f[1] === '1' && e.shiftKey) { e.preventDefault(); openChapter({ score: G.score, lives: Math.max(1, G.lives) }); return; }
+  const twice = picker && f && f[1] === '12' && !e.shiftKey && e.timeStamp - f12 < 700; f12 = f && f[1] === '12' ? e.timeStamp : -1e4; // F12 kahdesti = seuraava luku
+  if (twice || picker && f && f[1] === '1' && e.shiftKey) { e.preventDefault(); openChapter({ score: G.score, lives: Math.max(1, G.lives) }); return; }
   if (picker && f && f[1] <= 12) {
     e.preventDefault(); G.lvl = +f[1] - 1 + (upper ? 12 : 0); if (G.lives < 1) Object.assign(G, { lives: 3, score: 0 });
     next = null; In.l = In.r = In.j = 0; $('panel').hidden = true; $('hud').hidden = false; Sound.start(); Sound.sleep(false); begin(); return;
   }
   if (e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-4);
-  if (typed === 'pick') { picker = true; typed = ''; if (G.state === 'pause') press(false); hint = ''; say(`F1–F12: levels ${upper ? '13–24' : '1–12'}, Shift+F1: chapter 2`, 3); } // koodin p-kirjain ehti pysäyttää pelin
+  if (typed === 'pick') { picker = true; typed = ''; if (G.state === 'pause') press(false); hint = ''; say(`F1–F12: levels ${upper ? '13–24' : '1–12'}, F12 twice: chapter 2`, 3); } // koodin p-kirjain ehti pysäyttää pelin
 });
 
 /* Ohjaus */
