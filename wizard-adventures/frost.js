@@ -10,6 +10,15 @@ const Frost = a => {
   const iceM = new T.MeshPhongMaterial({ map: iceT, color: '#f4fbff', specular: '#ffffff', shininess: 120, emissive: '#2a78c8', emissiveIntensity: .28, transparent: true, opacity: .94 }), ghostM = new T.MeshBasicMaterial({ map: iceT, color: '#bfe8ff', transparent: true, opacity: .22, depthWrite: false }), box = new T.BoxGeometry(1, 1, 1);
   const blocks = Array.from({ length: 10 }, () => add(box, iceM)), stairs = SLOTS.map(() => add(box, iceM)), ghosts = SLOTS.map(() => add(box, ghostM)), cube = add(box, new T.MeshPhongMaterial({ map: iceT, color: '#d8f3ff', specular: '#ffffff', shininess: 140, transparent: true, opacity: .6, depthWrite: false }), 6);
 
+  /* Kimallus: noin 5 s välein valkoinen hohde pyyhkäisee palan yläreunan ja yläkulmat; jokaisella palalla oma vuoronsa */
+  const GAP = 5, glints = [...blocks, ...stairs, cube].map((m, i) => { const mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { p: { value: -1 } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform float p;varying vec2 v;
+      float star(vec2 c,float at){vec2 d=abs(floor((v-c)*26.)+.5)/26.;float k=max(0.,1.-abs(p-at)/.24),r=.26*k;return k*max(step(d.x,.03)*step(d.y,r),step(d.y,.03)*step(d.x,r));} // neliöpikseleistä koottu tuike
+      void main(){float s=smoothstep(0.,.18,p)*smoothstep(1.,.7,p),top=pow(v.y,6.)*(.35+.65*exp(-pow((v.x-p*1.5+.25)*3.2,2.)));
+        float c=exp(-dot(v-vec2(0.,1.),v-vec2(0.,1.))*9.)*smoothstep(.62,.2,p)+exp(-dot(v-vec2(1.,1.),v-vec2(1.,1.))*9.)*smoothstep(.38,.8,p);
+        gl_FragColor=vec4(1.,1.,1.,min(1.,s*(top+c*.95)+star(vec2(.1,.9),.25)+star(vec2(.9,.9),.75)));}` }), g = new T.Mesh(new T.PlaneGeometry(1, 1), mat); g.position.z = .512; g.renderOrder = 6.5; g.visible = false; m.add(g); return { g, mat, at: i * 1.37 % GAP }; });
+  const glint = t => glints.forEach(q => { const p = ((t + q.at) % GAP) / 1.1; q.g.visible = p < 1; q.mat.uniforms.p.value = p; });
+
   /* Lopputasanne: jäinen kallio, jonka laella on lunta */
   const cliff = add(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ transparent: true, map: canvasTex(512, 640, (g, w, h) => {
     const q = g.createLinearGradient(0, 0, w, h); q.addColorStop(0, '#bfe6ff'); q.addColorStop(.4, '#5c9fe6'); q.addColorStop(1, '#1f4fa6'); g.fillStyle = q; g.fillRect(0, 26, w, h);
@@ -65,7 +74,7 @@ const Frost = a => {
     let x = clamp(P.x + P.vx * dt, .5, F.len - .5); const s = Math.sign(x - P.x); if (s && high(x + s * .28) > P.y - G.y0 + .12) { x = P.x; P.vx = 0; } P.x = x; const g = G.y0 + floor(P.x); if (P.on && P.y > g + .02) { P.on = false; P.vy = 0; } return g;
   }
   function draw(dt) {
-    const y0 = G.y0, tgt = clamp(P.x + P.face * 1.2, G.W / 2, Math.max(G.W / 2, F.len - G.W / 2)); G.cam += (tgt - G.cam) * (1 - Math.exp(-4 * dt)); G.cam = clamp(G.cam, G.W / 2, Math.max(G.W / 2, F.len - G.W / 2)); const view = G.cam - G.W / 2;
+    glint(G.t); const y0 = G.y0, tgt = clamp(P.x + P.face * 1.2, G.W / 2, Math.max(G.W / 2, F.len - G.W / 2)); G.cam += (tgt - G.cam) * (1 - Math.exp(-4 * dt)); G.cam = clamp(G.cam, G.W / 2, Math.max(G.W / 2, F.len - G.W / 2)); const view = G.cam - G.W / 2;
     [front, rear].forEach((m, k) => { const p = m.geometry.attributes.position, z = k ? -.55 : .95; for (let i = 0; i <= SN; i++) { const x = view - 1 + i / SN * (G.W + 2), inS = x > F.site && x < F.edge && high(x) > 0, h = inS ? 0 : x > F.edge ? .34 : snow(x), y = h * (DEEP + .07 * Math.sin(x * 2.3 + k * 2) + .05 * Math.sin(x * 5.1 + k) + k * .14), b = y0 - (k ? 0 : .1); p.setXYZ(i * 3, x, b + y, z); p.setXYZ(i * 3 + 1, x, b + y * .72, z); p.setXYZ(i * 3 + 2, x, b, z); } p.needsUpdate = true; });
     let n = 0; const ice = F.items.filter(i => i.ice); blocks.forEach((m, i) => { const it = ice[i]; m.visible = !!it && !it.got; if (m.visible) { m.position.set(it.x, y0 + .27, .1); m.rotation.set(0, .5, it.r || 0); m.scale.setScalar(.7); } });
     for (const m of blocks) if (!m.visible && n < F.load) { m.visible = a.hero.root.visible; m.position.set(P.x - P.face * .1, P.y + (P.duck ? 1.3 : 2.15) + n * .84, .5); m.rotation.set(0, .35, Math.sin(G.t * 6) * .04); m.scale.setScalar(.82); n++; } // kannettavat pään päällä

@@ -5,16 +5,16 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, inside = pa
 
 /* Tasot. img = taustakuva ja sen koko, ground = kulkutason korkeus kuvassa (px), glow = pallojen oma hohto [sisä, ulko], time = aikaraja (s),
    bolts = pallosalamat: speed = nopeudet (yks/s), wait = väli (s), high = korkealla lentävien osuus, every = joka monesko väistetty muuttuu kristallipalloksi. */
-const FIRST = 24, LEVELS = [
-  { name: 'The old wall', music: 'music-4.mp3', img: WALL, size: [1344, 756], ground: 429, glow: ['#ff4fb4', '#ff8f1a'], time: 90, bolts: { speed: [4.5, 12], wait: [.75, 1.7], high: .38, every: 3 },
+const DUSK = ['#ffd9b0', '#5b86dc', '#49cdbb', '#ffe9b8', '#8f6be8', '#ff8f8a'], NORTH = ['#1c4f86', '#0b1238', '#2fdc9c', '#93ffd0', '#2f78e0', '#8a62f5'], FIRST = 24, LEVELS = [
+  { name: 'The old wall', music: 'music-4.mp3', img: WALL, size: [1344, 896], ground: 569, sky: WALL_SKY, hz: .76, pal: DUSK, glow: ['#ff4fb4', '#ff8f1a'], time: 90, bolts: { speed: [4.5, 12], wait: [.75, 1.7], high: .38, every: 3 },
     tips: ['Jump over the lightning, duck under the high ones.', 'Every third dodged bolt becomes a crystal ball. Step back and grab it!'] },
-  { name: 'Ridge run', music: 'music-4.mp3', img: RIDGE_IMG, size: [2608, 956], ground: 628, scroll: 'ridge', sky: RIDGE_SKY, hz: .7, pal: ['#ffd9b0', '#5b86dc', '#49cdbb', '#ffe9b8', '#8f6be8', '#ff8f8a'], balls: 3, glow: ['#ff5a3d', '#ffd23f'], time: 180, bolts: { speed: [5, 9.5], wait: [1.3, 2.5], high: .3, every: 3 },
+  { name: 'Ridge run', music: 'music-5.mp3', img: RIDGE_IMG, size: [2608, 956], ground: 628, scroll: 'ridge', sky: RIDGE_SKY, hz: .7, pal: DUSK, balls: 3, glow: ['#ff5a3d', '#ffd23f'], time: 180, bolts: { speed: [5, 9.5], wait: [1.3, 2.5], high: .3, every: 3 },
     tips: ['Dodged bolts turn into stones. Every third is a crystal ball!', 'Stand on a stone and the low bolts pass under you.'] },
-  { name: 'Snow globe', music: 'music-2.mp3', globe: true, zoom: 1.2, balls: 2, glow: ['#c8ff3d', '#2fd6ff'], time: 180, wet: ['#ffffff', '#e6f1ff', '#bcd6f7'],
+  { name: 'Snow globe', music: 'music-6.mp3', globe: true, zoom: 1.2, balls: 2, glow: ['#c8ff3d', '#2fd6ff'], time: 180, wet: ['#ffffff', '#e6f1ff', '#bcd6f7'],
     tips: ['Walk through the snow twice to clear it.', 'A crystal ball turns up when all the snow is gone.'] },
-  { name: 'Around the dome', music: 'music-2.mp3', globe: true, ring: true, zoom: 1.2, balls: 3, glow: ['#ffe14d', '#9b5cff'], time: 180, wet: ['#ffffff', '#e6f1ff', '#bcd6f7'], bolts: { speed: [7, 10.5], wait: [1.8, 3.2], high: .35, every: 3 },
+  { name: 'Around the dome', music: 'music-6.mp3', globe: true, ring: true, zoom: 1.2, balls: 3, glow: ['#ffe14d', '#9b5cff'], time: 180, wet: ['#ffffff', '#e6f1ff', '#bcd6f7'], bolts: { speed: [7, 10.5], wait: [1.8, 3.2], high: .35, every: 3 },
     tips: ['Keep running and go all the way around the dome!', 'Every third dodged bolt becomes a crystal ball. Clear the snow too!'] },
-  { name: 'Jack Frost', music: 'music-3.mp3', img: FROST_IMG, size: [3200, 941], ground: 806, scroll: 'frost', sky: FROST_SKY, hz: .36, pal: ['#1c4f86', '#0b1238', '#2fdc9c', '#93ffd0', '#2f78e0', '#8a62f5'], balls: 3, glow: ['#3dffd0', '#ff4fb4'], time: 180, wet: ['#ffffff', '#e6f1ff', '#bcd6f7'],
+  { name: 'Jack Frost', music: 'music-7.mp3', img: FROST_IMG, size: [3200, 941], ground: 806, scroll: 'frost', sky: FROST_SKY, hz: .36, pal: NORTH, balls: 3, glow: ['#3dffd0', '#ff4fb4'], time: 180, wet: ['#ffffff', '#e6f1ff', '#bcd6f7'],
     tips: ['Dig up ice blocks and carry them to the far right.', 'Six blocks make the stairs. Find a crystal ball too!'] }
 ];
 const scroll = () => !!cfg().scroll, area = () => cfg().scroll === 'ridge' ? ridge : frost; // vieritettävä taso ja sen oma tiedosto
@@ -45,7 +45,7 @@ const back = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ unifor
       vec3 q=i==0?pal[2]:i==1?pal[3]:i==2?pal[4]:pal[5];c=mix(c,q,min(1.,band*ray*pulse*1.15));}
     return c+(h2(gl_FragCoord.xy)-.5)/160.;}
   void main(){
-    vec2 c=(v-.5)*fit+.5;c.x+=dx;vec3 g=texture2D(img,c).rgb;if(sk>.5)g=mix(g,mix(glow((v.x-.5)*asp*1.3+cx,(v.y-hz)/(1.-hz)*.95),g,.2),texture2D(mask,c).r); // kuvan taivas 20 %, takana revontulet
+    vec2 c=(v-.5)*fit+.5;c.x+=dx;vec4 q=texture2D(img,c);vec3 g=q.rgb;if(sk>.5){vec3 n=glow((v.x-.5)*asp*1.3+cx,(v.y-hz)/(1.-hz)*.95);g=sk>1.5?mix(n,g,q.a):mix(g,mix(n,g,.2),texture2D(mask,c).r);} // kuvan taivas 20 %, takana revontulet
     float y=1.-c.y;
     float cl=smoothstep(.42,.8,fb(vec2(c.x*3.2-t*.018,y*11.+t*.004)));
     g=mix(g,vec3(.93,.90,.87),air*cl*.55*smoothstep(.17,.03,y)); // pilvet taivaalla
@@ -90,7 +90,7 @@ function puff(x, y, col, size, life, up) { const p = steam[si = (si + 1) % steam
 /* Koko: koko matka mahtuu ruudulle, kuva ei vieri */
 const texs = {}, pic = (k, src, wrap) => { if (texs[k]) return texs[k]; const x = texs[k] = new T.Texture(), i = new Image(); x.minFilter = T.LinearFilter; x.generateMipmaps = false; if (wrap) x.wrapS = T.RepeatWrapping; i.onload = () => { x.image = i; x.needsUpdate = true; }; i.src = src; return x; };
 function scene2() {
-  const c = cfg(); U.air.value = c.globe || c.scroll ? 0 : 1; frost.group.visible = c.scroll === 'frost'; ridge.group.visible = c.scroll === 'ridge'; U.sk.value = c.sky ? 1 : 0; U.asp.value = G.W / G.H; if (c.sky) { U.hz.value = c.hz; c.pal.forEach((p, i) => U.pal.value[i].set(p)); U.mask.value = pic('m' + G.lvl, c.sky, true); } U.dx.value = 0; if (!c.scroll) { G.cam = 0; world.position.x = 0; } snowF.visible = snowB.visible = flakes.visible = !!c.globe; Globe.ring = !!c.ring; Globe.pk = ''; document.body.classList.toggle('mid', !!(c.ring || c.scroll)); if (c.globe) { globeScene(); return; }
+  const c = cfg(); U.air.value = c.globe || c.scroll ? 0 : .4; frost.group.visible = c.scroll === 'frost'; ridge.group.visible = c.scroll === 'ridge'; U.sk.value = c.globe ? 2 : c.sky ? 1 : 0; U.asp.value = G.W / G.H; U.cx.value = 0; if (c.globe) NORTH.forEach((p, i) => U.pal.value[i].set(p)); if (c.sky) { U.hz.value = c.hz; c.pal.forEach((p, i) => U.pal.value[i].set(p)); U.mask.value = pic('m' + G.lvl, c.sky, true); } U.dx.value = 0; if (!c.scroll) { G.cam = 0; world.position.x = 0; } snowF.visible = snowB.visible = flakes.visible = !!c.globe; Globe.ring = !!c.ring; Globe.pk = ''; document.body.classList.toggle('mid', !!(c.ring || c.scroll)); if (c.globe) { globeScene(); return; }
   const [iw, ih] = c.size, s = c.scroll ? G.H / ih : Math.max(G.W / iw, G.H / ih); U.fit.value.set(G.W / (iw * s), G.H / (ih * s)); G.y0 = (ih / 2 - c.ground) * s;
   U.img.value = pic(G.lvl, c.img, !!c.scroll);
 }
@@ -161,7 +161,7 @@ const snowF = strip('#ffffff', '#e3eeff', '#8db6f5'), snowB = strip('#c9defc', '
 const flakes = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: '#ffffff' }), NF), flk = Array.from({ length: NF }, () => ({ u: rnd(-1, 1), v: Math.random(), s: rnd(.05, .14), f: rnd(.6, 1.4), p: rnd(0, 6.28) })); flakes.frustumCulled = false; flakes.visible = false; world.add(flakes);
 let artKey = '', fall = 0, hopT = 0;
 function globeScene() {
-  const g = Globe.geo(G.W, G.H), key = innerWidth + 'x' + innerHeight + ring(), px = Math.min(2200, Math.max(innerWidth, innerHeight) * renderer.getPixelRatio()); G.y0 = ring() ? 0 : g.y0; U.fit.value.set(1, 1);
+  const g = Globe.geo(G.W, G.H), key = innerWidth + 'x' + innerHeight + ring(), px = Math.min(2200, Math.max(innerWidth, innerHeight) * renderer.getPixelRatio()); G.y0 = ring() ? 0 : g.y0; U.fit.value.set(1, 1); U.hz.value = .5 + (g.top - 600 * g.s) / G.H;
   if (!Globe.ready()) { Globe.load(() => { if (cfg().globe) globeScene(); }); return; }
   if (artKey !== key) { artKey = key; globeScene.tex?.dispose(); const a = globeScene.tex = new T.CanvasTexture(Globe.back(G.W, G.H, px)); a.minFilter = T.LinearFilter; a.generateMipmaps = false; }
   U.img.value = globeScene.tex;
